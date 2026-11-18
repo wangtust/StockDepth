@@ -6,6 +6,7 @@ const suites = [
   ['scripts/tests/round5-security-readers.cjs', false],
   ['scripts/tests/initialize-admin.cjs', false],
   ['scripts/tests/worker-request.ts', true],
+  ['scripts/tests/worker-resilience.ts', true],
 ];
 const results = [];
 (async () => {

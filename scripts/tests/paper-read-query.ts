@@ -5,10 +5,10 @@ import fs from 'node:fs';
 const root = path.resolve(__dirname, '../..');
 require(root + '/apps/web/node_modules/dotenv').config({ path: root + '/.env' });
 async function main() {
-  const { db, client } = await import('../../apps/web/lib/db/drizzle');
+  const { db, client } = await import('../../packages/core/src/db/drizzle');
   const { sql } = require(root + '/apps/web/node_modules/drizzle-orm');
   const { readOriginalPaper } = await import('./paper-original-query');
-  const { readPaperOverview, readPaperDetails } = await import('../../apps/web/lib/paper/read-query');
+  const { readPaperOverview, readPaperDetails } = await import('../../apps/web/server/paper/read-query');
   try {
     const [user] = await db.execute(sql`select id,(select b.analysis_credits from billing_accounts b where b.user_id=users.id) as analysis_credits from users where status='active' and deleted_at is null
       and exists(select 1 from paper_portfolios where user_id=users.id and status='active') order by (role='member') desc,id limit 1`);
@@ -62,12 +62,12 @@ async function main() {
       or coalesce(c.complete,false) is distinct from coalesce((select bool_and(cost_complete) from analysis_model_calls where job_id=j.id),false)`);
     assert.equal(mismatch.count,0);
     // Execute the query extracted from the actual page, avoiding its rendering/actions imports.
-    const pageSource = fs.readFileSync(root+'/apps/web/app/admin/jobs/page.tsx','utf8');
+    const pageSource = fs.readFileSync(root+'/apps/web/server/admin/jobs.ts','utf8');
     const querySource = pageSource.slice(pageSource.indexOf('  const pageRows = await db'),pageSource.indexOf('  const rows = pageRows.slice'));
     const ts = require(root+'/apps/web/node_modules/typescript');
     const body = ts.transpile(`async function read(whereParts, pageSize) { ${querySource} return pageRows; } return read;`,{target:ts.ScriptTarget.ES2022});
     const orm = require(root+'/apps/web/node_modules/drizzle-orm');
-    const schema = await import('../../apps/web/lib/db/schema');
+    const schema = await import('../../packages/core/src/db/schema');
     const readAdmin = new Function('db','sql','analysisJobs','users','eq','and','desc',body)(db,sql,schema.analysisJobs,schema.users,orm.eq,orm.and,orm.desc);
     const seen = new Set<number>(); let before: number | undefined;
     for(let page=0;page<4;page++) {

@@ -1,10 +1,8 @@
-import { desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { getAdminAccounts } from '@/server/admin/accounts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
-import { db } from '@/lib/db/drizzle';
-import { analysisJobs, billingAccounts, users } from '@/lib/db/schema';
 import { adjustUserCredits } from '@/app/admin/actions';
 import { StatusBadge } from '@/app/admin/_components/admin-ui';
 
@@ -24,34 +22,7 @@ export default async function AdminAccountsPage({ searchParams }: PageProps) {
   const { q = '' } = await searchParams;
   const query = q.trim();
 
-  const rows = await db
-    .select({
-      id: users.id,
-      name: users.name,
-      email: users.email,
-      inviteCode: users.inviteCode,
-      analysisCredits: billingAccounts.analysisCredits,
-      planName: billingAccounts.planName,
-      subscriptionStatus: billingAccounts.subscriptionStatus,
-      createdAt: users.createdAt,
-      jobCount: sql<number>`count(distinct ${analysisJobs.id})::int`
-    })
-    .from(users)
-    .leftJoin(billingAccounts, eq(users.id,billingAccounts.userId))
-    .leftJoin(analysisJobs, eq(users.id, analysisJobs.userId))
-    .where(
-      query
-        ? or(
-            ilike(users.email, `%${query}%`),
-            ilike(users.name, `%${query}%`),
-            ilike(users.inviteCode, `%${query.toUpperCase()}%`),
-            sql`${users.id}::text ilike ${`%${query}%`}`
-          )
-        : undefined
-    )
-    .groupBy(users.id,billingAccounts.userId)
-    .orderBy(desc(users.createdAt))
-    .limit(100);
+  const rows = await getAdminAccounts(query);
 
   return (
     <div className="space-y-6">

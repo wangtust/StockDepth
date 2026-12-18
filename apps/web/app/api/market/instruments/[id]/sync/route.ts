@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db } from '@/lib/db/drizzle';
+import { db } from '@stockdepth/core/db/drizzle';
 import { getUser } from '@/lib/db/queries';
-import { instruments } from '@/lib/db/schema';
+import { instruments } from '@stockdepth/core/db/schema';
 export async function PATCH(request: NextRequest, {params}: {params: Promise<{id: string}>}) {
   const user = await getUser();
   if (!user) return NextResponse.json({error: 'Unauthorized'}, {status: 401});

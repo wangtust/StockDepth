@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {getUser} from '@/lib/db/queries';
-import {setJobVisibility} from '@/lib/analysis/shared-jobs';
+import {setJobVisibility} from '@stockdepth/core/analysis/jobs/shared-jobs';
 export async function PATCH(request:NextRequest,{params}:{params:Promise<{id:string}>}) {
  const user=await getUser();if(!user)return NextResponse.json({error:'Unauthorized'},{status:401});
  const origin=request.headers.get('origin');

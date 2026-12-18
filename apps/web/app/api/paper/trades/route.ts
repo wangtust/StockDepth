@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/lib/db/queries';
-import { executeManualTrade, manualTradeSchema, PaperTradeError, parseIdempotencyKey } from '@/lib/paper/trading';
+import { executeManualTrade, manualTradeSchema, PaperTradeError, parseIdempotencyKey } from '@stockdepth/core/paper/trading';
 
 export async function POST(request: NextRequest) {
   const currentUser = await getUser();

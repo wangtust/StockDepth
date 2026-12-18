@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {nextDailyCloseAt} from '../../apps/web/lib/market/policy';
+import {nextDailyCloseAt} from '../../packages/core/src/shared/market/policy';
 for (const [now,expected] of [
   ['2026-10-15T19:00:00Z','2026-10-15T20:45:00.000Z'],
   ['2026-10-15T21:00:00Z','2026-10-16T20:45:00.000Z'],

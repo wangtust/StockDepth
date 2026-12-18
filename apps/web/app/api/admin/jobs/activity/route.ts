@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { requirePlatformAdminForApi } from '@/lib/auth/admin';
-import { db } from '@/lib/db/drizzle';
+import { db } from '@stockdepth/core/db/drizzle';
 import { RequestTiming } from '@/lib/http/request-timing';
 
 export async function GET() {

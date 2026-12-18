@@ -8,7 +8,7 @@ export default function PricingPage() {
     <main className="bg-slate-50 px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl">
         <div className="max-w-2xl">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700">
             <Coins className="h-4 w-4" />
             Usage-based credits
           </div>
@@ -62,7 +62,7 @@ function PricingCard({
             {description}
           </p>
         </div>
-        <span className="shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-100">
+        <span className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 ring-1 ring-blue-100">
           {discountLabel}
         </span>
       </div>
@@ -93,7 +93,7 @@ function PricingCard({
 function Feature({ children }: { children: React.ReactNode }) {
   return (
     <li className="flex items-start gap-2 text-sm text-slate-700">
-      <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+      <Check className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
       {children}
     </li>
   );

@@ -4,7 +4,7 @@ import { memo, useMemo } from 'react';
 import { DeferredDetails } from '@/components/deferred-details';
 import { Bot, Database, ArrowDown, CheckCircle2, Clock3 } from 'lucide-react';
 import { MarkdownRenderer } from '@/components/markdown-renderer';
-import { parseProgress, parameterSummary, resultSummary, toolLabel } from '@/lib/analysis/progress-events';
+import { parseProgress, parameterSummary, resultSummary, toolLabel } from '@/features/analysis/progress-events';
 
 export const AnalysisProgress = memo(function AnalysisProgress({ content, running = false }: { content: string; running?: boolean }) {
   const turns = useMemo(() => parseProgress(content), [content]);

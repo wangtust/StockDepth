@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const ts = require(root + '/apps/workers/node_modules/typescript');
-const compiled = ts.transpileModule(fs.readFileSync(root + '/apps/web/lib/security/model-key.ts', 'utf8'), {
+const compiled = ts.transpileModule(fs.readFileSync(root + '/packages/core/src/security/model-key.ts', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 }).outputText;
 const loaded = { exports: {} };

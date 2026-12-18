@@ -26,7 +26,7 @@ async function main() {
   for(let i=0;i<2;i++) {const result=spawnSync(process.execPath,[root+'/scripts/initialize-database.cjs'],{cwd:root,env:{...process.env,POSTGRES_URL:fresh.url.toString(),STOCKDEPTH_ADMIN_EMAIL:'',STOCKDEPTH_ADMIN_PASSWORD:''},encoding:'utf8'});assert.equal(result.status,0,'real initializer must create/upgrade safely');}
   await validated(fresh.sql);
   for(const table of ['users','analysis_jobs','analysis_reports','analysis_model_calls','credit_transactions','paper_trades'])assert.equal(Number((await fresh.sql.unsafe(`select count(*) from "${table}"`))[0].count),0,'business table is empty: '+table);
-  const schemaSource=await readFile(root+'/apps/web/lib/db/schema.ts','utf8');
+  const schemaSource=await readFile(root+'/packages/core/src/db/schema.ts','utf8');
   const expectedTables=[...schemaSource.matchAll(/pgTable\(\s*['"]([^'"]+)['"]/g)].map(match=>match[1]).sort();
   const actualTables=(await fresh.sql`select tablename from pg_tables where schemaname='public'`).map(row=>row.tablename).sort();
   assert.deepEqual(actualTables,expectedTables,'fresh initialization includes every declared application table');
@@ -46,11 +46,11 @@ async function main() {
   await mustReject(fresh.sql,`update analysis_jobs set trade_date='2026-02-30' where id=${job.id}`);
   await mustReject(fresh.sql,`update analysis_jobs set trade_date='2026-99-99' where id=${job.id}`);
   await mustReject(fresh.sql,`update billing_accounts set analysis_credits=-1 where user_id=${user.id}`,'23514');
-  process.env.POSTGRES_URL=fresh.url.toString();const databaseModule=await import('../../apps/web/lib/db/drizzle');client=databaseModule.client;const {db}=databaseModule;
-  const {adjustCreditBalance}=await import('../../apps/web/lib/credits/admin-adjustment');
-  const {recordInitialCreditGrant}=await import('../../apps/web/lib/credits/initial-grant');
-  const {users}=await import('../../apps/web/lib/db/schema');
-  const {mutateCredits}=await import('../../apps/web/lib/credits/ledger');
+  process.env.POSTGRES_URL=fresh.url.toString();const databaseModule=await import('../../packages/core/src/db/drizzle');client=databaseModule.client;const {db}=databaseModule;
+  const {adjustCreditBalance}=await import('../../packages/core/src/credits/admin-adjustment');
+  const {recordInitialCreditGrant}=await import('../../packages/core/src/credits/initial-grant');
+  const {users}=await import('../../packages/core/src/db/schema');
+  const {mutateCredits}=await import('../../packages/core/src/credits/ledger');
   // V2 new accounts start at zero; fund the synthetic fixture through the real ledger.
   await db.transaction(tx=>mutateCredits(tx,{userId:user.id,amount:5,reason:'fixture_funding',operationKey:'fixture-funding:'+user.id}));
   const [actor]=await fresh.sql`select id from users where role='super_admin'`;
@@ -61,7 +61,7 @@ async function main() {
   const countAfter=Number((await fresh.sql`select count(*) from credit_transactions`)[0].count);await assert.rejects(adjustCreditBalance(2147483647,user.id,10));assert.equal((await fresh.sql`select analysis_credits from billing_accounts where user_id=${user.id}`)[0].analysis_credits,1);assert.equal(Number((await fresh.sql`select count(*) from credit_transactions`)[0].count),countAfter,'audit failure rolls balance and ledger back');
   assert((await adjustCreditBalance(actor.id,user.id,0)).error);
   const registered=await db.transaction(async tx=>{const [newUser]=await tx.insert(users).values({email:'new-signup@example.test',passwordHash:'fixture'}).returning();await recordInitialCreditGrant(tx,newUser,'signup_grant');return newUser;});assert.equal((await fresh.sql`select amount from credit_transactions where user_id=${registered.id}`)[0].amount,10);
-  const {analysisDateSchema}=await import('../../apps/web/lib/analysis/date-validation');for(const value of ['2026-02-30','2026-99-99','0000-01-01','2026/10/15'])assert(!analysisDateSchema.safeParse(value).success);for(const value of ['2024-02-29','2026-10-17'])assert(analysisDateSchema.safeParse(value).success);
+  const {analysisDateSchema}=await import('../../packages/core/src/analysis/jobs/date-validation');for(const value of ['2026-02-30','2026-99-99','0000-01-01','2026/10/15'])assert(!analysisDateSchema.safeParse(value).success);for(const value of ['2024-02-29','2026-10-17'])assert(analysisDateSchema.safeParse(value).success);
   const oldFolder=path.join(temp,'migrations');await mkdir(path.join(oldFolder,'meta'),{recursive:true});const journal=JSON.parse(await readFile(path.join(folder,'meta/_journal.json'),'utf8'));const baseline=journal.entries.findIndex((entry:{tag:string})=>entry.tag==='0038_overjoyed_gamora');assert(baseline>=0,'0038 baseline must exist');journal.entries=journal.entries.slice(0,baseline+1);await writeFile(path.join(oldFolder,'meta/_journal.json'),JSON.stringify(journal));for(const entry of journal.entries)await copyFile(path.join(folder,entry.tag+'.sql'),path.join(oldFolder,entry.tag+'.sql'));
   const upgrade=await database('upgrade');await migrate(drizzle(upgrade.sql),{migrationsFolder:oldFolder});
   const [owner]=await upgrade.sql`insert into users(email,password_hash,analysis_credits) values('legacy@example.test','fixture',17) returning id`;const [wrong]=await upgrade.sql`insert into users(email,password_hash) values('wrong@example.test','fixture') returning id`;

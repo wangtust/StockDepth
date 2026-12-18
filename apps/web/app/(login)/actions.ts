@@ -1,12 +1,12 @@
 'use server';
 
-import { lockBillingAccounts, mutateCredits } from '@/lib/credits/ledger';
+import { lockBillingAccounts, mutateCredits } from '@stockdepth/core/credits/ledger';
 
-import { recordInitialCreditGrant } from '@/lib/credits/initial-grant';
+import { recordInitialCreditGrant } from '@stockdepth/core/credits/initial-grant';
 import { consumeSignupCode } from '@/lib/auth/signup-email';
 import { z } from 'zod';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { db } from '@/lib/db/drizzle';
+import { db } from '@stockdepth/core/db/drizzle';
 import {
   User,
   users,
@@ -14,7 +14,7 @@ import {
   type NewUser,
   type NewActivityLog,
   ActivityType
-} from '@/lib/db/schema';
+} from '@stockdepth/core/db/schema';
 import { comparePasswords, hashPassword, setSession } from '@/lib/auth/session';
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';

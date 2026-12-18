@@ -1,6 +1,6 @@
 // Explicit operator invocation only; environment is supplied by coordinator, never loads dotenv.
 import postgres from '../apps/web/node_modules/postgres';
-import { decryptModelKey, encryptModelKey } from '../apps/web/lib/security/model-key';
+import { decryptModelKey, encryptModelKey } from '../packages/core/src/security/model-key';
 const apply = process.argv.includes('--apply');
 const rotate = process.argv.includes('--rotate');
 const url = process.env.POSTGRES_URL;

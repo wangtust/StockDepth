@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { fetchWithBackoff } from '../../apps/workers/src/request';
+import { fetchWithBackoff } from '../../apps/workers/src/shared/request';
 
 async function main() {
   let retries = 0, denied = 0, mutations = 0;

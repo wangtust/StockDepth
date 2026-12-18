@@ -1,9 +1,9 @@
 import { config } from '../apps/web/node_modules/dotenv';
 config({path:'.env'});
 async function main() {
-  const {db,client} = await import('../apps/web/lib/db/drizzle');
-  const {analysisJobs,analysisReports,analysisDecisions} = await import('../apps/web/lib/db/schema');
-  const {extractDecision} = await import('../apps/web/lib/analysis/decision-extraction');
+  const {db,client} = await import('../packages/core/src/db/drizzle');
+  const {analysisJobs,analysisReports,analysisDecisions} = await import('../packages/core/src/db/schema');
+  const {extractDecision} = await import('../packages/core/src/analysis/reports/decision-extraction');
   const {and,eq,gt,asc} = await import('../apps/web/node_modules/drizzle-orm');
   let cursor=0, total=0, recognized=0;
   try {

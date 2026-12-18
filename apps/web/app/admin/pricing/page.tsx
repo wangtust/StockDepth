@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
-import { getAnalysisPricingRows } from '@/lib/analysis/pricing-server';
+import { getAnalysisPricingRows } from '@/server/analysis/pricing-server';
 import { updateAnalysisPricing } from '@/app/admin/actions';
 import { formatAdminDateTime } from '@/app/admin/_components/admin-ui';
 

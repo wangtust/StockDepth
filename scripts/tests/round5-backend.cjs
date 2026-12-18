@@ -80,35 +80,35 @@ async function state(f) {
   const out = root + `/apps/web/.round5-regression-test-${process.pid}.cjs`;
   await esbuild.build({ stdin: { contents: `export { POST } from './app/api/paper/trades/route';
     export { GET } from './app/api/paper/route';
-    export {safeCents,centsFromDecimal} from './lib/paper/amount';
-    export {decimalCents} from './lib/market/policy';
-    import {applyTrade,lockPortfolio,lockPositions} from './lib/paper/trading';
+    export {safeCents,centsFromDecimal} from '@stockdepth/core/shared/paper/amount';
+    export {decimalCents} from '@stockdepth/core/shared/market/policy';
+    import {applyTrade,lockPortfolio,lockPositions} from '@stockdepth/core/paper/trading';
     export const direct=async(userId,portfolioId,input)=>db.transaction(async tx=>{
       const p=await lockPortfolio(tx,portfolioId,userId);const ps=await lockPositions(tx,p);
       return applyTrade(tx,p,ps.find(p=>p.ticker===input.ticker),{...input,note:null});
     });
     export { POST as portfolioPOST } from './app/api/paper/portfolio/route';
     export { POST as decisionPOST } from './app/api/paper/decisions/[id]/execute/route';
-    export { executePaperDecision } from './lib/paper/execution';
-    import {db,client} from './lib/db/drizzle'; import {eq} from 'drizzle-orm'; import {paperPortfolios,paperPositions,paperTradeDecisions} from './lib/db/schema';
+    export { executePaperDecision } from '@stockdepth/core/paper/execution';
+    import {db,client} from '@stockdepth/core/db/drizzle'; import {eq} from 'drizzle-orm'; import {paperPortfolios,paperPositions,paperTradeDecisions} from '@stockdepth/core/db/schema';
     export {client};
     export const readPortfolio=async(id)=>(await db.select().from(paperPortfolios).where(eq(paperPortfolios.id,id)))[0];
     export const readPositions=async(id)=>db.select().from(paperPositions).where(eq(paperPositions.portfolioId,id));
     export const readDecision=async(id)=>(await db.select().from(paperTradeDecisions).where(eq(paperTradeDecisions.id,id)))[0];`, resolveDir: root+'/apps/web', loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', packages: 'external', outfile: out,
     plugins: [{ name: 'isolate-auth-and-env', setup(build) {
-      build.onLoad({filter:/lib\/market\/(?:service|policy)\.ts$/},args=>({contents:fs.readFileSync(args.path,'utf8').replaceAll('now=new Date()',"now=new Date('2026-10-12T15:00:00Z')"),loader:'ts',resolveDir:path.dirname(args.path)}));
+      build.onLoad({filter:/market\/(?:service|policy)\.ts$/},args=>({contents:fs.readFileSync(args.path,'utf8').replaceAll('now=new Date()',"now=new Date('2026-10-12T15:00:00Z')"),loader:'ts',resolveDir:path.dirname(args.path)}));
       build.onLoad({ filter: /lib\/db\/queries\.ts$/ }, () => ({ contents: 'export async function getUser(){return globalThis.__paperTestAuth.getStore() ?? null}', loader: 'ts' }));
       if (baseline) build.onLoad({filter: /(?:route|execution|schema)\.ts$/}, args => {
         const relative=path.relative(root,args.path);
-        if(!['apps/web/app/api/paper/trades/route.ts','apps/web/app/api/paper/decisions/[id]/execute/route.ts','apps/web/lib/paper/execution.ts','apps/web/lib/db/schema.ts'].includes(relative)) return;
+        if(!['apps/web/app/api/paper/trades/route.ts','apps/web/app/api/paper/decisions/[id]/execute/route.ts','packages/core/src/paper/execution.ts','packages/core/src/db/schema.ts'].includes(relative)) return;
         return {contents:execFileSync('git',['show',baselineCommit+':'+relative],{cwd:root,encoding:'utf8'}),loader:'ts',resolveDir:path.dirname(args.path)};
       });
       build.onResolve({filter: /^server-only$/},()=>({path:'server-only-stub',namespace:'test'}));
       build.onLoad({filter:/^server-only-stub$/,namespace:'test'},()=>({contents:'export {}',loader:'js'}));
-      build.onLoad({filter:/lib\/analysis\/pricing-server\.ts$/},()=>({contents:'export async function getAnalysisPricingConfig(){return []}',loader:'ts'}));
+      build.onLoad({filter:/server\/analysis\/pricing-server\.ts$/},()=>({contents:'export async function getAnalysisPricingConfig(){return []}',loader:'ts'}));
       build.onResolve({filter: /^dotenv$/}, () => ({path:'disabled-dotenv',namespace:'test'}));
       build.onLoad({filter: /.*/,namespace:'test'}, () => ({contents:'export default {config(){throw new Error("dotenv forbidden in isolated tests")}}',loader:'js'}));
-      build.onLoad({ filter: /lib\/db\/drizzle\.ts$/ }, args => ({ contents: fs.readFileSync(args.path,'utf8').replace("dotenv.config({ path: '../../.env' });", ''), loader: 'ts', resolveDir: path.dirname(args.path) }));
+      build.onLoad({ filter: /core\/src\/db\/drizzle\.ts$/ }, args => ({ contents: fs.readFileSync(args.path,'utf8').replace("dotenv.config({ path: '../../.env' });", ''), loader: 'ts', resolveDir: path.dirname(args.path) }));
     }}] });
   try { api = require(out); } finally { fs.unlinkSync(out); }
   if (!processTradeOnly && !replayOnly && !baseline) {

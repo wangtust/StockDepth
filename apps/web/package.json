@@ -13,6 +13,7 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@stockdepth/core": "workspace:*",
     "@tailwindcss/postcss": "4.1.7",
     "@types/node": "22.20.5",
     "@types/react": "19.1.4",

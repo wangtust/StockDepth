@@ -25,9 +25,9 @@ import assert from 'node:assert/strict';
 import postgres from 'postgres';
 import {drizzle} from 'drizzle-orm/postgres-js';
 import {eq, sql} from 'drizzle-orm';
-import * as s from '@/lib/db/schema';
+import * as s from '@stockdepth/core/db/schema';
 import {POST} from './app/api/analysis/jobs/route';
-import {decryptModelKey} from '@/lib/security/model-key';
+import {decryptModelKey} from '@stockdepth/core/security/model-key';
 async function main() {
  const client = postgres(process.env.POSTGRES_URL!, {max:1});
  const db = drizzle(client, {schema:s}); (globalThis as any).fixtureDb = db;
@@ -77,9 +77,9 @@ main().catch(error=>{console.error(error.name,error.message);process.exitCode=1;
 `;
   const mocks = {
    '@/lib/db/queries': 'export const getUser=async()=>globalThis.fixtureUser || null;',
-   '@/lib/db/drizzle': 'export const db=new Proxy({}, {get:(_,key)=>{const value=globalThis.fixtureDb[key];return typeof value === "function" ? value.bind(globalThis.fixtureDb) : value;}});',
-   '@/lib/market/catalogue': 'export const ensureInstrument=async()=>globalThis.fixtureInstrument;',
-   '@/lib/analysis/jobs-page': 'export const getJobsPage=async()=>{throw Error("GET outside scope");};',
+   '@stockdepth/core/db/drizzle': 'export const db=new Proxy({}, {get:(_,key)=>{const value=globalThis.fixtureDb[key];return typeof value === "function" ? value.bind(globalThis.fixtureDb) : value;}});',
+   '@stockdepth/core/market/catalogue': 'export const ensureInstrument=async()=>globalThis.fixtureInstrument;',
+   '@/server/analysis/jobs-page': 'export const getJobsPage=async()=>{throw Error("GET outside scope");};',
    'server-only': ''
   };
   const outfile = directory + '/test.cjs';

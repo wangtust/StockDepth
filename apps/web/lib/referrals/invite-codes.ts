@@ -2,8 +2,8 @@ import 'server-only';
 
 import { randomInt } from 'crypto';
 import { and, eq, isNull } from 'drizzle-orm';
-import { db } from '@/lib/db/drizzle';
-import { users } from '@/lib/db/schema';
+import { db } from '@stockdepth/core/db/drizzle';
+import { users } from '@stockdepth/core/db/schema';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const INVITE_CODE_LENGTH = 6;

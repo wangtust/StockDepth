@@ -1,84 +1,15 @@
+import { getAdminOverview } from '@/server/admin/overview';
 import { ErrorPresentation } from '@/components/error-presentation';
-import { desc, eq, sql } from 'drizzle-orm';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
-import { db } from '@/lib/db/drizzle';
-import {
-  adminAuditLogs,
-  analysisJobs,
-  billingAccounts,
-  users
-} from '@/lib/db/schema';
 import { formatAdminDateTime } from '@/app/admin/_components/admin-ui';
 
 export const dynamic = 'force-dynamic';
 
-async function scalarCount(table: any) {
-  const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(table);
-  return row?.count ?? 0;
-}
-
 export default async function AdminOverviewPage() {
   await requirePlatformAdmin();
 
-  const [
-    userCount,
-    activeUserCount,
-    jobStatusRows,
-    creditRows,
-    recentFailures,
-    recentAuditLogs
-  ] = await Promise.all([
-    scalarCount(users),
-    db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(users)
-      .where(eq(users.status, 'active')),
-    db
-      .select({
-        status: analysisJobs.status,
-        count: sql<number>`count(*)::int`
-      })
-      .from(analysisJobs)
-      .groupBy(analysisJobs.status)
-      .orderBy(analysisJobs.status),
-    db
-      .select({
-        totalCredits: sql<number>`coalesce(sum(${billingAccounts.analysisCredits}), 0)::int`
-      })
-      .from(billingAccounts),
-    db
-      .select({
-        id: analysisJobs.id,
-        ticker: analysisJobs.ticker,
-        status: analysisJobs.status,
-        errorMessage: analysisJobs.errorMessage,
-        completedAt: analysisJobs.completedAt,
-        userEmail: users.email
-      })
-      .from(analysisJobs)
-      .leftJoin(users, eq(analysisJobs.userId, users.id))
-      .where(eq(analysisJobs.status, 'failed'))
-      .orderBy(desc(analysisJobs.completedAt))
-      .limit(5),
-    db
-      .select({
-        id: adminAuditLogs.id,
-        action: adminAuditLogs.action,
-        targetType: adminAuditLogs.targetType,
-        targetId: adminAuditLogs.targetId,
-        createdAt: adminAuditLogs.createdAt,
-        adminEmail: users.email
-      })
-      .from(adminAuditLogs)
-      .leftJoin(users, eq(adminAuditLogs.adminUserId, users.id))
-      .orderBy(desc(adminAuditLogs.createdAt))
-      .limit(8)
-  ]);
-
-  const jobCounts = Object.fromEntries(
-    jobStatusRows.map((row) => [row.status, row.count])
-  );
+  const { userCount, activeUserCount, jobCounts, creditRows, recentFailures, recentAuditLogs } = await getAdminOverview();
 
   const summaryCards = [
     { label: 'Users', value: userCount, detail: `${activeUserCount[0]?.count ?? 0} active` },

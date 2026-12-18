@@ -1,6 +1,6 @@
 'use client';
 
-import { presentError, type ErrorContext, type PresentedError } from '@/lib/analysis/error-presentation';
+import { presentError, type ErrorContext, type PresentedError } from '@/features/analysis/error-presentation';
 
 export type ErrorPresentationProps = {
   error: unknown;

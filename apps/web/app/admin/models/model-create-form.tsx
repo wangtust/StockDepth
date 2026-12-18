@@ -1,6 +1,6 @@
 'use client';
 
-import { presentError } from '@/lib/analysis/error-presentation';
+import { presentError } from '@/features/analysis/error-presentation';
 
 import { useRef, useState, useId, type ReactNode, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';

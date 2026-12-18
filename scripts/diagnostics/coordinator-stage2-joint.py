@@ -10,7 +10,7 @@ from http.server import ThreadingHTTPServer
 from unittest.mock import patch
 
 from stockdepth.api import server
-from stockdepth.api.report_persistence import ReportPersistence
+from stockdepth.api.reports.persistence import ReportPersistence
 
 
 def main():
@@ -71,7 +71,7 @@ async function main() {
  console.log('Actual Handler/RunPoller: unchanged, usage-only, Decimal/identity, same-size change, recovery, complete, failed-without-version-change, metadata, auth/path passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
-'''.replace("POLLING_MODULE", str(root / "apps/workers/src/analysis-polling.ts")))
+'''.replace("POLLING_MODULE", str(root / "apps/workers/src/analysis/analysis-polling.ts")))
         with patch.object(server, "LOGS_DIR", directory), patch.object(server, "WEB_USERNAME", "mock-user"), patch.object(server, "WEB_PASSWORD", "mock-only"):
             http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
             thread = threading.Thread(target=http.serve_forever, daemon=True)

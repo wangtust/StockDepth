@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { use, useState, Suspense } from 'react';
 import { Button } from '@/components/ui/button';
-import { Bot, Home, LogOut, ShieldCheck } from 'lucide-react';
+import { BrandMark } from '@/components/brand-mark';
+import { Globe, Home, LogOut, ShieldCheck } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,8 +13,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { signOut } from '@/app/(login)/actions';
-import { useRouter } from 'next/navigation';
-import { User } from '@/lib/db/schema';
+import WorkspaceLayout from '@/components/workspace-layout';
+import { useRouter, useSelectedLayoutSegment } from 'next/navigation';
+import type { User } from '@stockdepth/core/db/schema';
 import useSWR, { useSWRConfig } from 'swr';
 import { safeJson } from '@/lib/http/safe-json';
 
@@ -47,7 +49,7 @@ function UserMenu() {
         >
           Pricing
         </Link>
-        <Button asChild className="rounded-full">
+        <Button asChild className="rounded-full px-3 sm:px-4">
           <Link href="/sign-up">Sign Up</Link>
         </Button>
       </>
@@ -98,16 +100,20 @@ function UserMenu() {
 function Header() {
   return (
     <header className="border-b border-slate-200 bg-white">
-      <div className="max-w-[2560px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+      <div className="max-w-[2560px] mx-auto px-3 sm:px-6 lg:px-7 py-3 flex justify-between items-center">
         <Link href="/" className="flex items-center">
-          <Bot className="h-6 w-6 text-emerald-600" />
-          <span className="ml-2 text-xl font-semibold text-gray-900">
+          <BrandMark />
+          <span className="ml-1.5 text-base sm:text-lg font-semibold tracking-tight text-slate-950">
             StockDepth
           </span>
         </Link>
         <div className="flex items-center gap-2 sm:gap-4">
           <Suspense fallback={<div className="h-9" />}>
-            <Link href="/public/jobs" className="text-sm font-medium">Public analyses</Link><UserMenu />
+            <Link href="/public/jobs" aria-label="Public analyses" className="text-sm font-medium text-slate-600 hover:text-primary">
+              <span className="hidden sm:inline">Public analyses</span>
+              <Globe className="size-5 sm:hidden" />
+            </Link>
+            <UserMenu />
           </Suspense>
         </div>
       </div>
@@ -116,10 +122,13 @@ function Header() {
 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {
+  const segment = useSelectedLayoutSegment();
+  const showWorkspace = segment === 'dashboard' || segment === 'public';
+
   return (
     <section className="flex flex-col min-h-screen">
       <Header />
-      {children}
+      {showWorkspace ? <WorkspaceLayout>{children}</WorkspaceLayout> : children}
     </section>
   );
 }

@@ -9,7 +9,7 @@ const { chromium } = require('/tmp/stockdepth-performance-tools/node_modules/pla
 (async () => {
   const { outputFiles } = await esbuild.build({ stdin: { contents: `import React from 'react'; import {createRoot} from 'react-dom/client';
     import {StocksClient,StockDetailClient} from './app/(dashboard)/dashboard/stocks/stocks-client';
-    import * as math from './app/(dashboard)/dashboard/stocks/market-display';
+    import * as math from './features/market/market-display';
     import Portfolio from './app/(dashboard)/dashboard/portfolio/page'; import {DataCache} from './components/data-cache';
     const root=createRoot(document.getElementById('root')); window.math=math;
     window.mount=(kind,user='one')=>root.render(<DataCache key={user+kind} fallback={{}}>{kind==='list'?<StocksClient/>:kind==='detail'?<StockDetailClient id='1'/>:<Portfolio/>}</DataCache>); window.mount('list');`, resolveDir: root + '/apps/web', loader: 'tsx' }, define:{'process.env':'{}'},bundle:true,write:false,platform:'browser',jsx:'automatic',tsconfig:root+'/apps/web/tsconfig.json' });

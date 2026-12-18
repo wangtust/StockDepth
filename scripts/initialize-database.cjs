@@ -22,7 +22,7 @@ async function initialize() {
     console.log(before.length ? '数据库：检查并补齐项目结构更新…' : '数据库为空：正在创建项目表格…');
     await prepareModelNormalization(sql);
     await migrate(drizzle(sql), { migrationsFolder: path.join(root, 'apps/web/lib/db/migrations') });
-    const schema = fs.readFileSync(path.join(root, 'apps/web/lib/db/schema.ts'), 'utf8');
+    const schema = fs.readFileSync(path.join(root, 'packages/core/src/db/schema.ts'), 'utf8');
     const expected = [...schema.matchAll(/pgTable\(\s*['"]([^'"]+)['"]/g)].map(match => match[1]);
     const rows = await sql`select tablename from pg_tables where schemaname = 'public'`;
     const actual = new Set(rows.map(row => row.tablename));

@@ -4,7 +4,7 @@ import dotenv from 'dotenv';
 dotenv.config({ path: '../../.env' });
 
 export default {
-  schema: './lib/db/schema.ts',
+  schema: '../../packages/core/src/db/schema.ts',
   out: './lib/db/migrations',
   dialect: 'postgresql',
   dbCredentials: {

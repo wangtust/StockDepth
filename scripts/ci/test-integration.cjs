@@ -30,6 +30,7 @@ const env = {...environment(), STOCKDEPTH_RUNTIME_BIN: runtime,
   STOCKDEPTH_MODEL_KEY_ID: 'ci', STOCKDEPTH_MODEL_KEYRING: JSON.stringify({ci: randomBytes(32).toString('base64url')}),
   PAPER_TRADER_AUTO_EXECUTE: 'false', PAPER_TRADER_MODEL_TIMEOUT_MS: '500', STAGE1_TEST_OUTPUT: path.join(temp, 'stability.json')};
 const suites = [
+  ['analysis-enqueue', 'scripts/tests/analysis-enqueue.ts', 'stockdepth_ci_enqueue_', true],
   ['database-v2', 'scripts/tests/database-v2.ts', 'stockdepth_ci_v2_', false],
   ['database-integrity', 'scripts/tests/database-integrity.ts', 'stockdepth_ci_integrity_', false],
   ['worker-stability', 'apps/workers/tests/stage1-stability.ts', 'stockdepth_stage1_', true],

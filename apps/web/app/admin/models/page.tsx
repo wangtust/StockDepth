@@ -10,7 +10,7 @@ import { requirePlatformAdmin } from '@/lib/auth/admin';
 import {
   getModelConfigsForAdmin,
   maskApiKey
-} from '@/lib/analysis/model-configs-server';
+} from '@/server/analysis/model-configs-server';
 import { formatAdminDateTime, StatusBadge } from '@/app/admin/_components/admin-ui';
 
 export const dynamic = 'force-dynamic';

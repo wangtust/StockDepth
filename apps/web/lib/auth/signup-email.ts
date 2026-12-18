@@ -2,8 +2,8 @@ import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { and, eq, sql } from 'drizzle-orm';
-import { db } from '../db/drizzle';
-import { signupEmailLimits, signupEmailVerifications } from '../db/schema';
+import { db } from '@stockdepth/core/db/drizzle';
+import { signupEmailLimits, signupEmailVerifications } from '@stockdepth/core/db/schema';
 
 export function signupCodeHash(email: string, code: string) {
   if (!process.env.AUTH_SECRET) throw new Error('Email verification unavailable');

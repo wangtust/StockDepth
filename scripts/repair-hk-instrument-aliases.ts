@@ -1,9 +1,9 @@
 import {config} from '../apps/web/node_modules/dotenv';
 config({path:'.env'});
 async function main() {
-  const {db,client}=await import('../apps/web/lib/db/drizzle');
-  const {instruments,instrumentSources,analysisJobs}=await import('../apps/web/lib/db/schema');
-  const {normalizeTicker}=await import('../apps/web/lib/market/tickers');
+  const {db,client}=await import('../packages/core/src/db/drizzle');
+  const {instruments,instrumentSources,analysisJobs}=await import('../packages/core/src/db/schema');
+  const {normalizeTicker}=await import('../packages/core/src/shared/market/tickers');
   const {and,eq}=await import('../apps/web/node_modules/drizzle-orm');
   try {
     const aliases=await db.select().from(instruments).where(eq(instruments.status,'unresolved'));

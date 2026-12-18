@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
-import { encryptModelKey, decryptModelKey, maskedModelKey, modelConfigWrite, readModelConfig } from '../../apps/web/lib/security/model-key';
+import { encryptModelKey, decryptModelKey, maskedModelKey, modelConfigWrite, readModelConfig } from '../../packages/core/src/security/model-key';
 const a = randomBytes(32).toString('base64url'), b = randomBytes(32).toString('base64url');
 const env = { STOCKDEPTH_MODEL_KEY_ID: 'a', STOCKDEPTH_MODEL_KEYRING: JSON.stringify({ a, b }) };
 const secret = 'synthetic-isolated-key';
@@ -32,8 +32,8 @@ check(() => assert.equal(maskedModelKey(stored), 'configured'));
 // Actual shared setter/getter with synthetic environment; no network or real config.
 Object.assign(process.env, env);
 check(() => assert.equal(readModelConfig(modelConfigWrite({ id: 1, apiKey: secret })).apiKey, secret));
-for (const file of ['apps/workers/src/analysis-worker.ts', 'apps/workers/src/paper-trader-worker.ts', 'apps/web/lib/analysis/model-configs-server.ts']) check(() => {
- const source = readFileSync(path.resolve(__dirname, '../..', file), 'utf8'); assert(source.includes("@/lib/security/model-key"));
+for (const file of ['apps/workers/src/analysis-worker.ts', 'apps/workers/src/paper-trader-worker.ts', 'apps/web/server/analysis/model-configs-server.ts']) check(() => {
+ const source = readFileSync(path.resolve(__dirname, '../..', file), 'utf8'); assert(source.includes("@stockdepth/core/security/model-key"));
 });
 console.log(`PASS security checks=${checks}; synthetic keys; no network`);
 

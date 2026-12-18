@@ -1,14 +1,14 @@
 import { createModelFixture } from '../../../scripts/tests/model-fixture';
-import { pinModelVersions } from '@/lib/analysis/model-versions';
-import { billingAccounts } from '@/lib/db/schema';
-import { mutateCredits } from '@/lib/credits/ledger';
+import { pinModelVersions } from '@stockdepth/core/analysis/models/model-versions';
+import { billingAccounts } from '@stockdepth/core/db/schema';
+import { mutateCredits } from '@stockdepth/core/credits/ledger';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { performance } from 'node:perf_hooks';
 import { eq, sql } from 'drizzle-orm';
-import { db, client } from '@/lib/db/drizzle';
-import { analysisJobs, users } from '@/lib/db/schema';
-import { claimAnalysis, renewAnalysis, LostOwnershipError } from '../src/analysis-ownership';
+import { db, client } from '@stockdepth/core/db/drizzle';
+import { analysisJobs, users } from '@stockdepth/core/db/schema';
+import { claimAnalysis, renewAnalysis, LostOwnershipError } from '../src/analysis/analysis-ownership';
 async function main() {
  const [database] = await db.execute(sql`select current_database() as name`);
  assert(String(database.name).startsWith('stockdepth_stage3_worker_'));

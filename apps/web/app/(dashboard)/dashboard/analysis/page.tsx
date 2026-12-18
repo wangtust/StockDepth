@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getUser } from '@/lib/db/queries';
-import { getJobsPage } from '@/lib/analysis/jobs-page';
+import { getJobsPage } from '@/server/analysis/jobs-page';
 import AnalysisClient, { type JobsPayload } from './analysis-client';
 
 export const dynamic = 'force-dynamic';

@@ -5,8 +5,8 @@ import {
   getAppBaseUrl,
   stripe
 } from '@/lib/payments/stripe';
-import { db } from '@/lib/db/drizzle';
-import { users } from '@/lib/db/schema';
+import { db } from '@stockdepth/core/db/drizzle';
+import { users } from '@stockdepth/core/db/schema';
 import { eq } from 'drizzle-orm';
 
 export async function GET(request: NextRequest) {

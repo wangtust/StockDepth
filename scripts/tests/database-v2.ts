@@ -27,7 +27,7 @@ async function main(){
   const upgrade=await database('upgrade');await migrate(drizzle(upgrade.sql),{migrationsFolder:old});
   const [legacy]=await upgrade.sql`insert into users(email,password_hash,analysis_credits,stripe_customer_id,stripe_subscription_id,stripe_product_id,plan_name,subscription_status) values('legacy-v2@example.test','fixture',37,'cus_fixture','sub_fixture','prod_fixture','Fixture plan','active') returning id`;
   await upgrade.sql`insert into credit_transactions(user_id,amount,reason) values(${legacy.id},7,'legacy-evidence')`;
-  const {encryptModelKey}=await import('../../apps/web/lib/security/model-key');
+  const {encryptModelKey}=await import('../../packages/core/src/security/model-key');
   const migrationKeys={STOCKDEPTH_MODEL_KEY_ID:'migration-fixture',STOCKDEPTH_MODEL_KEYRING:JSON.stringify({'migration-fixture':randomBytes(32).toString('base64url')})};
   const legacyCiphertext=encryptModelKey('synthetic-migration-key',migrationKeys);
   const [legacyModel]=await upgrade.sql`insert into llm_model_configs(name,provider,base_url,api_key,model_name,model_options,input_price,cache_price,output_price) values('historical model','fixture-provider','http://127.0.0.1:1',${legacyCiphertext},'historical-model','{"temperature":0.2}',1.123456,0.123456,2.123456) returning id`;
@@ -79,23 +79,23 @@ async function main(){
   assert.equal((await merged.sql`select analysis_credits from billing_accounts where user_id=${mergeUser.id}`)[0].analysis_credits,37,'merged account upgrades through normalization');
   const fresh=await database('fresh');
   for(let i=0;i<2;i++){const result=spawnSync(process.execPath,[root+'/scripts/initialize-database.cjs'],{cwd:root,env:{...process.env,POSTGRES_URL:fresh.url.toString(),STOCKDEPTH_ADMIN_EMAIL:'',STOCKDEPTH_ADMIN_PASSWORD:''},encoding:'utf8'});assert.equal(result.status,0,'initializer succeeds on fresh DB and repeat');}
-  const schemaSource=await readFile(root+'/apps/web/lib/db/schema.ts','utf8');
+  const schemaSource=await readFile(root+'/packages/core/src/db/schema.ts','utf8');
   const expectedTables=[...schemaSource.matchAll(/pgTable\(\s*['"]([^'"]+)['"]/g)].map(match=>match[1]).sort();
   const actualTables=(await fresh.sql`select tablename from pg_tables where schemaname='public'`).map(row=>row.tablename).sort();
   assert.deepEqual(actualTables,expectedTables,'fresh initialization includes every declared application table');
   assert.equal(Number((await fresh.sql`select count(*) from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and not c.convalidated`)[0].count),0);
   for(const name of ['analysis_jobs_user_visible_id_idx','analysis_jobs_status_created_at_idx','analysis_jobs_worker_lease_idx'])assert.equal((await fresh.sql`select indexname from pg_indexes where schemaname='public' and indexname=${name}`).length,1,'existing access index '+name);
   process.env.POSTGRES_URL=fresh.url.toString();process.env.STOCKDEPTH_MODEL_KEY_ID='fixture';process.env.STOCKDEPTH_MODEL_KEYRING=JSON.stringify({fixture:randomBytes(32).toString('base64url')});
-  const databaseModule=await import('../../apps/web/lib/db/drizzle');appClient=databaseModule.client;
+  const databaseModule=await import('../../packages/core/src/db/drizzle');appClient=databaseModule.client;
   await exerciseApplication(databaseModule.db,fresh.sql);
   console.log('PASS database-v2: fresh/repeated initialization, pre-V2 preservation, honest opening balance/unknown jobs, validated constraints, existing indexes, application ledger and immutable model versions. Disposable databases only; no providers/email.');
  }finally{if(appClient)await appClient.end();for(const sql of connections)await sql.end();for(const name of created)await admin.unsafe(`drop database if exists "${name}" with (force)`);await admin.end();await rm(temporary,{recursive:true,force:true});}
 }
 async function exerciseApplication(db:any,sql:ReturnType<typeof postgres>){
- const {users,llmModelConfigs,adminAuditLogs}=await import('../../apps/web/lib/db/schema');
- const {recordInitialCreditGrant}=await import('../../apps/web/lib/credits/initial-grant');
- const {mutateCredits}=await import('../../apps/web/lib/credits/ledger');
- const {pinModelVersions,readModelVersion}=await import('../../apps/web/lib/analysis/model-versions');
+ const {users,llmModelConfigs,adminAuditLogs}=await import('../../packages/core/src/db/schema');
+ const {recordInitialCreditGrant}=await import('../../packages/core/src/credits/initial-grant');
+ const {mutateCredits}=await import('../../packages/core/src/credits/ledger');
+ const {pinModelVersions,readModelVersion}=await import('../../packages/core/src/analysis/models/model-versions');
  const {eq}=await import('../../apps/web/node_modules/drizzle-orm');
  const addUser=async(email:string,reason:'signup_grant'|'seed_initial_grant')=>db.transaction(async(tx:any)=>{const [user]=await tx.insert(users).values({email,passwordHash:'fixture'}).returning();await recordInitialCreditGrant(tx,user,reason);return user;});
  const {initializeAdmin}=require(root+'/scripts/initialize-admin.cjs');
@@ -150,7 +150,7 @@ async function exerciseApplication(db:any,sql:ReturnType<typeof postgres>){
  await assert.rejects(sql`insert into analysis_model_calls(job_id,call_id,agent,model,role,model_config_id,model_version_id,started_at,status) values(${job.id},'wrong-version-owner','fixture','fixture','quick',${quick.id},${pin.deepModelVersionId},now(),'running')`,'actual call version belongs to recorded config');
  await sql`insert into analysis_reports(job_id,user_id,report_key,title,content) values(${job.id},${signup.id},'market','fixture','valid')`;
  await assert.rejects(sql`insert into analysis_reports(job_id,user_id,report_key,title,content) values(${job.id},${seed.id},'cross-owner','fixture','invalid')`,'composite report ownership preserved');
- const {markModelQuotaUnavailable}=await import('../../apps/web/lib/analysis/model-availability');
+ const {markModelQuotaUnavailable}=await import('../../packages/core/src/analysis/models/model-availability');
  await updateModelFixture(db,quick.id,{apiKey:'synthetic-rotated-key',updatedAt:new Date()});
  assert.equal(await markModelQuotaUnavailable({id:quick.id,modelVersionId:pin.quickModelVersionId}),false,'delayed old credential failure cannot disable rotated key');
  const rotated=await db.transaction((tx:any)=>pinModelVersions(tx,quick,deep));
@@ -166,7 +166,7 @@ async function exerciseApplication(db:any,sql:ReturnType<typeof postgres>){
  const [afterRotation]=await sql`select c.current_version_id,v.encrypted_api_key from llm_model_configs c join llm_model_config_versions v on v.id=c.current_version_id and v.config_id=c.id where c.id=${quick.id}`;
  assert.notEqual(afterRotation.current_version_id,rotated.quickModelVersionId);assert(afterRotation.encrypted_api_key.startsWith('sdkey:v1:rotated:'));
  assert.equal((await sql`select encrypted_api_key from llm_model_config_versions where id=${rotated.quickModelVersionId}`)[0].encrypted_api_key,beforeRotation.encrypted_api_key,'historical ciphertext never rewritten');
- const {decryptModelKey}=await import('../../apps/web/lib/security/model-key');
+ const {decryptModelKey}=await import('../../packages/core/src/security/model-key');
  assert.equal(decryptModelKey(afterRotation.encrypted_api_key,rotationEnvironment),'synthetic-rotated-key');
  assert.equal(decryptModelKey(beforeRotation.encrypted_api_key,rotationEnvironment),'synthetic-rotated-key','retained old key decrypts historical version');
 

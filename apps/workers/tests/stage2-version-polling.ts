@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { writeFile } from 'node:fs/promises';
-import { RunPoller } from '../src/analysis-polling';
+import { RunPoller } from '../src/analysis/analysis-polling';
 async function main() {
  let index = 0, mode = 'normal', statusRequests = 0, bodyRequests = 0, bytes = 0;
  const reports = () => [{ key: 'market', title: 'Market', content: (index >= 10 ? 'c' : 'a').repeat(100000) }, { key: 'news', title: 'News', content: 'b'.repeat(100000) }];

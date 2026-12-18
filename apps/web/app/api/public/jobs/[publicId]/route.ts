@@ -1,6 +1,6 @@
 import {publicRateLimited} from '@/lib/http/public-rate-limit';
 import {NextResponse} from 'next/server';
-import {getSharedJob} from '@/lib/analysis/shared-jobs';
+import {getSharedJob} from '@stockdepth/core/analysis/jobs/shared-jobs';
 import {z} from 'zod';
 export const dynamic='force-dynamic';
 export async function GET(request:Request,{params}:{params:Promise<{publicId:string}>}) {

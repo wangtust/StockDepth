@@ -10,6 +10,8 @@
     "start": "./bin/stockdepth start",
     "stop": "./bin/stockdepth stop",
     "status": "./bin/stockdepth status",
+    "check:architecture": "node scripts/ci/check-boundaries.cjs",
+    "check:core": "pnpm --dir packages/core exec tsc --noEmit",
     "check:web": "pnpm --dir apps/web exec tsc --noEmit",
     "check:workers": "pnpm --dir apps/workers check"
   }

@@ -1,6 +1,6 @@
 // Reuses the production query, outputs plan timings/indexes only, never SQL text.
 import path from 'node:path';
-import { jobsPageQuery } from '../../apps/web/lib/analysis/jobs-page-query';
+import { jobsPageQuery } from '../../packages/core/src/analysis/jobs/jobs-page-query';
 
 const root = path.resolve(__dirname, '../..');
 require(root + '/apps/web/node_modules/dotenv').config({ path: root + '/.env' });

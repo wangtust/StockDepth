@@ -1,6 +1,6 @@
 'use client';
 
-import { presentError } from '@/lib/analysis/error-presentation';
+import { presentError } from '@/features/analysis/error-presentation';
 
 import { createContext, useContext, useRef, useState, useId, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';

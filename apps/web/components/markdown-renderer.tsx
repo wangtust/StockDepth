@@ -34,7 +34,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({ content, classN
   return (
     <div
       className={cn(
-        'space-y-5 text-[15px] leading-7 text-slate-700',
+        'report-prose space-y-5',
         className
       )}
     >

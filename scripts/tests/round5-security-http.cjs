@@ -4,7 +4,7 @@ const root=path.resolve(__dirname,'../..'),name=process.env.ROUND5_TEST_DATABASE
 assert.match(name||'',/^stockdepth_round4_backend_r5coord_http[0-9]+$/);
 const url='postgres://ubuntu@127.0.0.1:55483/'+name,db=require(root+'/apps/web/node_modules/postgres')(url,{max:1,onnotice(){}});
 const ts=require(root+'/apps/workers/node_modules/typescript');
-const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(root+'/apps/web/lib/security/model-key.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(require,m,m.exports);
+const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(root+'/packages/core/src/security/model-key.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(require,m,m.exports);
 const env={...process.env,POSTGRES_URL:url,STOCKDEPTH_MODEL_READERS_READY:'true',STOCKDEPTH_MODEL_KEY_ID:'private',STOCKDEPTH_MODEL_KEYRING:JSON.stringify({private:crypto.randomBytes(32).toString('base64url')})};
 function migrate(args){const p=spawnSync(process.execPath,['--import','tsx',root+'/scripts/model-key-migrate.ts',...args],{cwd:root+'/apps/workers',env,encoding:'utf8'});assert.equal(p.status,0);return JSON.parse(p.stdout.trim());}
 (async()=>{

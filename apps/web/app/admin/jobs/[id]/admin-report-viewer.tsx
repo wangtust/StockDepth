@@ -8,7 +8,7 @@ import { jsonFetcher } from '@/lib/http/json-fetcher';
 const AnalysisProgress = dynamic(() => import('@/components/analysis-progress').then(m => m.AnalysisProgress));
 const MarkdownRenderer = dynamic(() => import('@/components/markdown-renderer').then(m => m.MarkdownRenderer));
 import { ErrorPresentation } from '@/components/error-presentation';
-import { Button } from '@/components/ui/button';
+import { ReportNavigation, useReadingSize } from '@/components/report-navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
@@ -40,6 +40,7 @@ export function AdminReportViewer({
   facts
 }: AdminReportViewerProps) {
   const reports = useMemo(() => allReports.filter(report => report.reportKey !== 'execution'), [allReports]);
+  const reading = useReadingSize();
   const [selection, setSelection] = useState({ jobId, key: initialReportKey || reports[0]?.reportKey || '' });
   const selectedReportKey = selection.jobId === jobId ? selection.key : initialReportKey || reports[0]?.reportKey || '';
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -74,7 +75,7 @@ export function AdminReportViewer({
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Tab') {
-        const controls = Array.from(cardRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), [href], [tabindex="0"]') || []);
+        const controls = Array.from(cardRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), select, [href], [tabindex="0"]') || []).filter(el => el.getClientRects().length > 0);
         const first = controls[0], last = controls[controls.length - 1];
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
@@ -115,12 +116,12 @@ export function AdminReportViewer({
         aria-modal={isFullscreen || undefined}
         aria-label={isFullscreen ? "Report viewer" : undefined}
         className={cn(
-          'min-w-0 gap-0 overflow-hidden rounded-lg border-slate-200 bg-white py-0 shadow-sm transition-all duration-300 ease-out',
+          'reader-card admin-reader min-w-0 gap-0 overflow-hidden bg-white py-0',
           isFullscreen &&
             'fixed inset-3 z-50 rounded-xl border-slate-300 shadow-2xl sm:inset-5 lg:inset-6'
         )}
       >
-        <CardHeader className="gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-6">
+        <CardHeader className="reader-header border-b">
           <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
             <div className="min-w-0">
               <CardTitle className="text-base text-slate-950">
@@ -141,7 +142,7 @@ export function AdminReportViewer({
               <button
                 ref={toggleRef}
                 aria-label={isFullscreen ? 'Exit report fullscreen' : 'Enter report fullscreen'}
-                className="flex size-9 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm transition hover:bg-emerald-100 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                className="reader-expand"
                 onClick={() => setIsFullscreen(!isFullscreen)}
                 title={isFullscreen ? 'Exit report fullscreen' : 'Enter report fullscreen'}
                 type="button"
@@ -156,7 +157,7 @@ export function AdminReportViewer({
           </div>
 
           {!isFullscreen && (
-            <div className="grid gap-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 md:grid-cols-2 xl:grid-cols-5">
+            <details><summary className="cursor-pointer text-sm text-muted-foreground">Job details</summary><div className="mt-3 grid gap-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 md:grid-cols-2 xl:grid-cols-5">
               {facts.map(([label, value]) => (
                 <div key={label} className="min-w-0">
                   <div className="font-medium uppercase tracking-wide text-slate-400">
@@ -167,47 +168,31 @@ export function AdminReportViewer({
                   </div>
                 </div>
               ))}
-            </div>
+            </div></details>
           )}
-
-          {reports.length > 0 && (
-            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="Report sections">
-              {reports.map((report) => (
-                <Button
-                  aria-pressed={selectedReport?.id === report.id}
-                  key={report.id}
-                  type="button"
-                  size="sm"
-                  variant={selectedReport?.id === report.id ? 'default' : 'outline'}
-                  className="max-w-[260px] shrink-0 overflow-hidden text-ellipsis rounded-md"
-                  onClick={() => setSelection({ jobId, key: report.reportKey })}
-                >
-                  {report.reportKey === 'progress' ? 'Interactions' : report.title}
-                </Button>
-              ))}
-            </div>
-          )}
+          <ReportNavigation reports={reports} active={reportKey} reading={reading}
+            select={key => setSelection({ jobId, key })} />
         </CardHeader>
 
-        <CardContent className="min-h-0 flex-1 p-0">
+        <CardContent className="min-h-0 flex-1 overflow-hidden p-0">
           {selectedReport ? (
             <article
               ref={articleRef}
               key={`${jobId}-${selectedReport.id}`}
-              className={cn(
-                'overflow-auto bg-white px-5 py-6 sm:px-8 lg:px-12 xl:px-16',
-                isFullscreen
-                  ? 'h-full min-h-0'
-                  : 'min-h-[620px] lg:h-[calc(100dvh-340px)] lg:min-h-[680px]'
-              )}
+              className="reader-scroll"
+              tabIndex={0}
+              aria-label="Report content"
+              style={{ fontSize: reportKey === 'progress' ? undefined : reading.size }}
             >
               {error ? <ErrorPresentation error={error} context="request" jobId={jobId} onRetry={() => { void mutate(); }} retrying={isValidating} /> : isLoading || !data ? <p role="status">Loading report…</p> : !visibleContent ? <p role="status">This report has no content yet.</p> : selectedReport.reportKey === 'progress' ? <AnalysisProgress content={visibleContent} /> : <MarkdownRenderer
                 content={visibleContent}
                 className="mx-auto w-full min-w-0 max-w-[80ch]"
               />}
+              {visibleContent && <button type="button" className="mx-auto mt-10 block text-sm font-medium text-primary"
+                onClick={() => { articleRef.current?.scrollTo(0, 0); articleRef.current?.focus(); }}>↑ Back to top</button>}
             </article>
           ) : (
-            <div className="flex min-h-[560px] items-center justify-center bg-white px-6 text-center">
+            <div className="flex h-full items-center justify-center bg-white px-6 text-center">
               <p className="max-w-sm text-sm text-slate-500">
                 This job has not saved any report content yet.
               </p>

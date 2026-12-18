@@ -1,11 +1,11 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { db } from '@/lib/db/drizzle';
+import { db } from '@stockdepth/core/db/drizzle';
 import { getUser } from '@/lib/db/queries';
-import { users, paperPortfolios, paperPositions, paperTrades } from '@/lib/db/schema';
-import { centsFromDecimal } from '@/lib/paper/amount';
-import { integerAmount } from '@/lib/paper/trading';
+import { users, paperPortfolios, paperPositions, paperTrades } from '@stockdepth/core/db/schema';
+import { centsFromDecimal } from '@stockdepth/core/shared/paper/amount';
+import { integerAmount } from '@stockdepth/core/paper/trading';
 
 const createPortfolioSchema = z.object({
   name: z.string().trim().min(1).max(120).default('Paper Portfolio'),

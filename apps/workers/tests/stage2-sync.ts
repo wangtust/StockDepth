@@ -1,10 +1,10 @@
-import { billingAccounts } from '@/lib/db/schema';
-import { mutateCredits } from '@/lib/credits/ledger';
+import { billingAccounts } from '@stockdepth/core/db/schema';
+import { mutateCredits } from '@stockdepth/core/credits/ledger';
 import assert from 'node:assert/strict';
 import { eq, sql } from 'drizzle-orm';
-import { db, client } from '@/lib/db/drizzle';
-import { analysisJobs, analysisReports, analysisModelCalls, users } from '@/lib/db/schema';
-import { claimAnalysis, LostOwnershipError } from '../src/analysis-ownership';
+import { db, client } from '@stockdepth/core/db/drizzle';
+import { analysisJobs, analysisReports, analysisModelCalls, users } from '@stockdepth/core/db/schema';
+import { claimAnalysis, LostOwnershipError } from '../src/analysis/analysis-ownership';
 import { createServer } from 'node:http';
 async function main() {
  let polls = 0, bodies = 0, scenario = 'complete';

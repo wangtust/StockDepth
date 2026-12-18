@@ -1,7 +1,7 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { db } from '@/lib/db/drizzle';
-import { getAnalysisPricingConfig } from '@/lib/analysis/pricing-server';
-import { getDefaultModelConfig } from '@/lib/analysis/model-configs-server';
+import { db } from '../../packages/core/src/db/drizzle';
+import { getAnalysisPricingConfig } from '@/server/analysis/pricing-server';
+import { getDefaultModelConfig } from '@/server/analysis/model-configs-server';
 import {
   analysisJobs,
   analysisReports,
@@ -11,7 +11,7 @@ import {
   paperTrades,
   paperTradeDecisions,
   watchlistItems
-} from '@/lib/db/schema';
+} from '../../packages/core/src/db/schema';
 
 export async function readOriginalPaper(currentUser: {id: number; analysisCredits: number | null}) {
   const [portfolio] = await db

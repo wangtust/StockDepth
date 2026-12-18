@@ -1,27 +1,27 @@
 'use server';
-import { saveModelVersion, readCurrentModelConfig } from '@/lib/analysis/model-versions';
+import { saveModelVersion, readCurrentModelConfig } from '@stockdepth/core/analysis/models/model-versions';
 
-import { adjustCreditBalance } from '@/lib/credits/admin-adjustment';
-import { modelConfigWrite, encryptModelKey } from '@/lib/security/model-key';
+import { adjustCreditBalance } from '@stockdepth/core/credits/admin-adjustment';
+import { modelConfigWrite, encryptModelKey } from '@stockdepth/core/security/model-key';
 
-import { isAnalysisRunner } from '@/lib/analysis/runner-process';
-import { testModelConnection } from '@/lib/analysis/test-model-server';
+import { isAnalysisRunner } from '@stockdepth/core/analysis/runtime/runner-process';
+import { testModelConnection } from '@/server/analysis/test-model-server';
 import { revalidatePath } from 'next/cache';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { requirePlatformAdmin, requireSuperAdmin, writeAdminAuditLog } from '@/lib/auth/admin';
 import {
   upsertAnalysisConcurrencySettings
-} from '@/lib/analysis/concurrency-settings';
-import { db } from '@/lib/db/drizzle';
+} from '@stockdepth/core/analysis/runtime/concurrency-settings';
+import { db } from '@stockdepth/core/db/drizzle';
 import {
   adminAuditLogs,
   analysisPricing,
   analysisJobs,
   llmModelConfigs,
   users
-} from '@/lib/db/schema';
-import { getDepthLabel } from '@/lib/analysis/pricing';
+} from '@stockdepth/core/db/schema';
+import { getDepthLabel } from '@stockdepth/core/shared/analysis/pricing';
 
 const userIdSchema = z.coerce.number().int().positive();
 const concurrencySettingsSchema = z.object({

@@ -7,7 +7,7 @@ from pathlib import Path
 def main():
     root = Path(__file__).resolve().parents[2]
     paths = ["package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml",
-             "apps/web/package.json", "apps/web/pnpm-lock.yaml",
+             "apps/web/package.json", "packages/core/package.json",
              "apps/workers/package.json", "apps/api/pyproject.toml"]
     manifests = {name: json.loads((root / name).read_text()) for name in
                  paths if name.endswith("package.json")}

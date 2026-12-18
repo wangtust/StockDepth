@@ -12,10 +12,10 @@ async function main() {
     await admin`create schema ${admin(schema)}`;
     for (const table of ['signup_email_limits','signup_email_verifications','users']) await admin`create table ${admin(schema)}.${admin(table)} (like public.${admin(table)} including all)`;
     const url=new URL(process.env.POSTGRES_URL!);url.searchParams.set('search_path',schema);process.env.POSTGRES_URL=url.toString();process.env.AUTH_SECRET='test-only-signup-secret';
-    const database=await import('../../apps/web/lib/db/drizzle');client=database.client;const {db}=database;
+    const database=await import('../../packages/core/src/db/drizzle');client=database.client;const {db}=database;
     assert.equal((await client`select current_schema() as name`)[0].name,schema);
     const {issueSignupCode,consumeSignupCode,signupCodeHash}=await import('../../apps/web/lib/auth/signup-email');
-    const {signupEmailVerifications:codes,signupEmailLimits:limits,users}=await import('../../apps/web/lib/db/schema');
+    const {signupEmailVerifications:codes,signupEmailLimits:limits,users}=await import('../../packages/core/src/db/schema');
     const {eq}=await import('../../apps/web/node_modules/drizzle-orm');
     let sent='';let sends=0;const mail=async (_email:string,code:string)=>{sent=code;sends++;};
     const email='signup-fixture@example.test';

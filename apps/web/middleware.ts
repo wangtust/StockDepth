@@ -5,8 +5,8 @@ import {
   signToken,
   verifyToken
 } from '@/lib/auth/session';
-import { db } from '@/lib/db/drizzle';
-import { users } from '@/lib/db/schema';
+import { db } from '@stockdepth/core/db/drizzle';
+import { users } from '@stockdepth/core/db/schema';
 import { and, eq, isNull } from 'drizzle-orm';
 
 const protectedRoutes = ['/dashboard', '/admin'];

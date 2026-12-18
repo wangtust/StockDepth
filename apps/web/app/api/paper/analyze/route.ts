@@ -1,26 +1,14 @@
-import { lockBillingAccounts, mutateCredits } from '@/lib/credits/ledger';
-import { ModelSelectionError, pinModelVersions } from '@/lib/analysis/model-versions';
-import { analysisDateSchema } from '@/lib/analysis/date-validation';
-import { publicAnalysisJob } from '@/lib/analysis/public-job';
-import { AmountRangeError } from '@/lib/paper/amount';
-import { buildPortfolioContext } from '@/lib/paper/portfolio-context';
-import { ensureInstrument } from '@/lib/market/catalogue';
-import { and, eq, inArray } from 'drizzle-orm';
-import { randomUUID } from 'node:crypto';
+import { enqueueAnalysisJobs } from '@stockdepth/core/analysis/jobs/enqueue';
+import { ModelSelectionError } from '@stockdepth/core/analysis/models/model-versions';
+import { analysisDateSchema, todayInHongKong } from '@stockdepth/core/analysis/jobs/date-validation';
+import { publicAnalysisJob } from '@stockdepth/core/analysis/jobs/public-job';
+import { AmountRangeError } from '@stockdepth/core/shared/paper/amount';
+import { getPortfolioTargets } from '@stockdepth/core/paper/analysis-targets';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { db } from '@/lib/db/drizzle';
 import { getUser } from '@/lib/db/queries';
-import { getDefaultModelConfig } from '@/lib/analysis/model-configs-server';
-import { getDepthCreditCostFromDb } from '@/lib/analysis/pricing-server';
-import {
-  analysisJobs,
-  paperAnalysisRuns,
-  paperPortfolios,
-  paperPositions,
-  watchlistItems
-} from '@/lib/db/schema';
-import { normalizeTicker } from '@/lib/market/tickers';
+import { getDefaultModelConfig } from '@/server/analysis/model-configs-server';
+import { getDepthCreditCostFromDb } from '@/server/analysis/pricing-server';
 
 const analyzeSchema = z.object({
   portfolioId: z.coerce.number().int().positive(),
@@ -31,18 +19,6 @@ const analyzeSchema = z.object({
   depth: z.coerce.number().int().refine((value) => [1, 3, 5].includes(value)),
   analysts: z.array(z.string()).min(1).default(['market', 'social', 'news', 'fundamentals'])
 });
-
-function today() {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Hong_Kong',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).formatToParts(new Date());
-  const value = (type: string) =>
-    parts.find((part) => part.type === type)?.value || '';
-  return `${value('year')}-${value('month')}-${value('day')}`;
-}
 
 export async function POST(request: NextRequest) {
   try { return await enqueueAnalysis(request); }
@@ -81,105 +57,20 @@ async function enqueueAnalysis(request: NextRequest) {
   const creditCost = await getDepthCreditCostFromDb(data.depth);
   const uniqueItemIds = [...new Set(data.watchlistItemIds)];
   const totalCreditCost = creditCost * uniqueItemIds.length;
-  const tradeDate = data.tradeDate || today();
+  const tradeDate = data.tradeDate || todayInHongKong();
 
-  const [portfolio] = await db
-    .select()
-    .from(paperPortfolios)
-    .where(
-      and(
-        eq(paperPortfolios.id, data.portfolioId),
-        eq(paperPortfolios.userId, currentUser.id),
-        eq(paperPortfolios.status, 'active')
-      )
-    )
-    .limit(1);
-
-  if (!portfolio) {
+  const selection = await getPortfolioTargets(currentUser.id, data.portfolioId, uniqueItemIds);
+  if (selection.error === 'portfolio_missing') {
     return NextResponse.json({ error: 'Portfolio not found.' }, { status: 404 });
   }
-
-  const [items, positions] = await Promise.all([
-    db
-      .select()
-      .from(watchlistItems)
-      .where(
-        and(
-          eq(watchlistItems.userId, currentUser.id),
-          eq(watchlistItems.isActive, true),
-          inArray(watchlistItems.id, uniqueItemIds)
-        )
-      ),
-    db
-      .select()
-      .from(paperPositions)
-      .where(eq(paperPositions.portfolioId, portfolio.id))
-  ]);
-
-  if (items.length !== uniqueItemIds.length) {
-    return NextResponse.json(
-      { error: 'One or more selected stocks are no longer in your watchlist.' },
-      { status: 400 }
-    );
+  if (selection.error === 'watchlist_changed') {
+    return NextResponse.json({ error: 'One or more selected stocks are no longer in your watchlist.' }, { status: 400 });
   }
 
-  const contexts = new Map(items.map(item => [item.id, buildPortfolioContext({
-    portfolio, positions, targetTicker: normalizeTicker(item.ticker),
-    watchlist: items.map(watchlistItem => watchlistItem.ticker),
-  })]));
-
-  const jobs = await db.transaction(async (tx) => {
-    const [account] = await lockBillingAccounts(tx,[currentUser.id]);
-    if (!account || account.analysisCredits < totalCreditCost) return null;
-    const pinned = await pinModelVersions(tx,modelConfig,modelConfig);
-    let remainingCredits = account.analysisCredits;
-
-    const createdJobs = [];
-    for (const item of items) {
-      const ticker = normalizeTicker(item.ticker);
-      const context = contexts.get(item.id)!;
-
-      const instrument = await ensureInstrument(ticker, tx);
-      const [createdJob] = await tx
-        .insert(analysisJobs)
-        .values({
-          runId: `saas-job-${randomUUID()}`,
-          userId: currentUser.id,
-          ticker,
-          instrumentId: instrument.id,
-          tradeDate,
-          realtimeData: data.realtimeData,
-          language: data.language,
-          depth: data.depth,
-          analysts: JSON.stringify(data.analysts),
-          ...pinned,
-          chargedCredits: creditCost,
-          status: 'queued'
-        })
-        .returning();
-
-      const charged = await mutateCredits(tx,{userId:currentUser.id,jobId:createdJob.id,amount:-creditCost,
-        reason:'paper_portfolio_analysis',operationKey:`analysis-charge:${createdJob.id}`});
-      remainingCredits = charged.balance;
-
-      await tx.insert(paperAnalysisRuns).values({
-        portfolioId: portfolio.id,
-        userId: currentUser.id,
-        watchlistItemId: item.id,
-        analysisJobId: createdJob.id,
-        ticker,
-        context
-      });
-
-      createdJobs.push(createdJob);
-    }
-
-    return {
-      jobs: createdJobs,
-      creditCost,
-      totalCreditCost,
-      remainingCredits
-    };
+  const jobs = await enqueueAnalysisJobs({
+    ...data, tradeDate, userId: currentUser.id, creditCost,
+    quickModelId: modelConfig.id, deepModelId: modelConfig.id,
+    targets: selection.targets
   });
 
   if (!jobs) {

@@ -1,6 +1,7 @@
 packages:
   - apps/web
   - apps/workers
+  - packages/core
 allowBuilds:
   '@tailwindcss/oxide': true
   esbuild: true

@@ -1,14 +1,12 @@
+import { getAdminJobs } from '@/server/admin/jobs';
 import { ErrorPresentation } from '@/components/error-presentation';
 import { LiveAnalysisRefresh } from '@/components/live-analysis-refresh';
 import { AnalysisUsage } from '@/components/analysis-usage';
 import Link from 'next/link';
-import { and, desc, eq, ilike, lt, or, sql } from 'drizzle-orm';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
-import { db } from '@/lib/db/drizzle';
-import { analysisJobs, users } from '@/lib/db/schema';
 import { cancelAnalysisJob, retryAnalysisJob } from '@/app/admin/actions';
 import {
   formatAdminDate,
@@ -42,53 +40,7 @@ export default async function AdminJobsPage({ searchParams }: PageProps) {
 
   const cursor = before && /^[1-9]\d*$/.test(before) && Number.isSafeInteger(Number(before))
     && Number(before) <= 2147483647 ? Number(before) : undefined;
-  const pageSize = 50;
-  const whereParts = [];
-  if (cursor) whereParts.push(lt(analysisJobs.id, cursor));
-  if (statusFilter !== 'all') {
-    whereParts.push(eq(analysisJobs.status, statusFilter));
-  }
-  if (query) {
-    whereParts.push(
-      or(
-        ilike(analysisJobs.ticker, `%${query}%`),
-        ilike(users.email, `%${query}%`)
-      )
-    );
-  }
-
-  const pageRows = await db
-    .select({
-      costTotal: sql<string | null>`costs.cost_total`,
-      costComplete: sql<boolean>`coalesce(costs.cost_complete, false)`,
-      id: analysisJobs.id,
-      ticker: analysisJobs.ticker,
-      tradeDate: analysisJobs.tradeDate,
-      status: analysisJobs.status,
-      hiddenAt: analysisJobs.hiddenAt,
-      externalStatus: analysisJobs.externalStatus,
-      externalPid: analysisJobs.externalPid,
-      errorMessage: analysisJobs.errorMessage,
-      createdAt: analysisJobs.createdAt,
-      inputTokens: analysisJobs.inputTokens,
-      outputTokens: analysisJobs.outputTokens,
-      totalTokens: analysisJobs.totalTokens,
-      tokenUsageComplete: analysisJobs.tokenUsageComplete,
-      startedAt: analysisJobs.startedAt,
-      completedAt: analysisJobs.completedAt,
-      userEmail: users.email
-    })
-    .from(analysisJobs)
-    .leftJoin(users, eq(analysisJobs.userId, users.id))
-    .leftJoin(sql`lateral (
-      select sum(estimated_cost)::text as cost_total, bool_and(cost_complete) as cost_complete
-      from analysis_model_calls where job_id = ${analysisJobs.id}
-    ) costs`, sql`true`)
-    .where(whereParts.length ? and(...whereParts) : undefined)
-    .orderBy(desc(analysisJobs.id))
-    .limit(pageSize + 1);
-  const rows = pageRows.slice(0, pageSize);
-  const nextCursor = pageRows.length > pageSize ? rows.at(-1)?.id : undefined;
+  const { rows, nextCursor } = await getAdminJobs(query, statusFilter, cursor);
   function pageHref(next?: number) {
     const params = new URLSearchParams({ status: statusFilter, q: query });
     if (next) params.set('before', String(next));

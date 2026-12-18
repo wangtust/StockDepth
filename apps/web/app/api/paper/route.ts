@@ -1,8 +1,8 @@
-import { AmountRangeError } from '@/lib/paper/amount';
+import { AmountRangeError } from '@stockdepth/core/shared/paper/amount';
 import { NextResponse } from 'next/server';
 import { getUser } from '@/lib/db/queries';
 import { RequestTiming } from '@/lib/http/request-timing';
-import { readPaperOverview, readPaperDetails } from '@/lib/paper/read-query';
+import { readPaperOverview, readPaperDetails } from '@/server/paper/read-query';
 
 export async function GET() {
   const timing = new RequestTiming();

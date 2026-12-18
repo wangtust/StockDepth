@@ -8,6 +8,7 @@
     "market": "tsx src/market-worker.ts"
   },
   "dependencies": {
+    "@stockdepth/core": "workspace:*",
     "dotenv": "16.6.1",
     "drizzle-orm": "0.45.2",
     "postgres": "3.4.9"

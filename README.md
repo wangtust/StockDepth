@@ -26,9 +26,12 @@ Manage a paper portfolio, watchlist, positions, AI analysis runs, and simulated 
 
 ## Architecture
 
+See the [module map and maintenance guide (中文)](docs/architecture/README.md) for the analysis flow, import boundaries, and verification commands.
+
 | Service | Directory | Responsibility |
 | --- | --- | --- |
 | Web | `apps/web` | Next.js interface, authentication, reports, administration, and payments |
+| Shared TypeScript package | `packages/core` | Business rules, database access, and browser-safe utilities under `shared/` |
 | Analysis API | `apps/api` | Adapted TradingAgents analysis, model calls, data tools, and checkpoints |
 | Analysis worker | `apps/workers` | Claims database jobs, calls the API, and stores results |
 | Paper trading worker | `apps/workers` | Processes simulated trading tasks and decisions |

@@ -1,7 +1,7 @@
 import '../env';
-import { client } from '@/lib/db/drizzle';
-import { queueMarketScope, runMarketBatch } from '@/lib/market/sync';
-import { validateProvider, type MarketProvider } from '@/lib/market/provider';
+import { client } from '@stockdepth/core/db/drizzle';
+import { queueMarketScope, runMarketBatch } from '@stockdepth/core/market/sync';
+import { validateProvider, type MarketProvider } from '@stockdepth/core/market/provider';
 import { readFile } from 'node:fs/promises';
 const once=process.argv.includes('--once');
 const bounded=(name:string,fallback:number,max:number)=>{const n=Number(process.env[name]);return Number.isInteger(n)&&n>0?Math.min(n,max):fallback;};

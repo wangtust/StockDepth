@@ -25,24 +25,24 @@ async function state(f){const [s]=await sql`select (select b.analysis_credits fr
  await migrate(drizzle(sql),{migrationsFolder:root+'/apps/web/lib/db/migrations'});
  const out=root+`/apps/web/.round5-context-${process.pid}.cjs`;
  await esbuild.build({stdin:{contents:`export {POST as analyze} from './app/api/paper/analyze/route';
- export {buildPortfolioContext} from './lib/paper/portfolio-context';
- export {centsFromDecimal} from './lib/paper/amount';
+ export {buildPortfolioContext} from '@stockdepth/core/paper/portfolio-context';
+ export {centsFromDecimal} from '@stockdepth/core/shared/paper/amount';
  export {saveDecision} from '../workers/src/paper-trader-worker';
- import {db,client} from './lib/db/drizzle';export {client};
- import {applyTrade,lockPortfolio,lockPositions} from './lib/paper/trading';
+ import {db,client} from '@stockdepth/core/db/drizzle';export {client};
+ import {applyTrade,lockPortfolio,lockPositions} from '@stockdepth/core/paper/trading';
  export const direct=async(userId,portfolioId,priceCents)=>db.transaction(async tx=>{
  const p=await lockPortfolio(tx,portfolioId,userId);const ps=await lockPositions(tx,p);
  return applyTrade(tx,p,ps[0],{ticker:'TEST',side:'sell',quantity:1,priceCents,note:null});});`,resolveDir:root+'/apps/web',loader:'ts'},bundle:true,platform:'node',format:'cjs',packages:'external',outfile:out,plugins:[{name:'no-env-no-models',setup(b){
  b.onLoad({filter:/lib\/db\/queries\.ts$/},()=>({contents:'export async function getUser(){return globalThis.__round5ContextAuth.getStore()}',loader:'ts'}));
- b.onLoad({filter:/lib\/analysis\/model-configs-server\.ts$/},()=>({contents:"export async function getDefaultModelConfig(){return {id:null,provider:'isolated',baseUrl:'http://isolated.invalid',modelName:'mock'}}",loader:'ts'}));
- b.onLoad({filter:/lib\/analysis\/pricing-server\.ts$/},()=>({contents:'export async function getDepthCreditCostFromDb(){return 1}',loader:'ts'}));
- b.onLoad({filter:/lib\/security\/model-key\.ts$/},()=>({contents:'export function readModelConfig(){throw new Error("model key access forbidden")}',loader:'ts'}));
- b.onLoad({filter:/lib\/db\/drizzle\.ts$/},a=>({contents:fs.readFileSync(a.path,'utf8').replace("dotenv.config({ path: '../../.env' });",''),loader:'ts',resolveDir:path.dirname(a.path)}));
+ b.onLoad({filter:/server\/analysis\/model-configs-server\.ts$/},()=>({contents:"export async function getDefaultModelConfig(){return {id:null,provider:'isolated',baseUrl:'http://isolated.invalid',modelName:'mock'}}",loader:'ts'}));
+ b.onLoad({filter:/server\/analysis\/pricing-server\.ts$/},()=>({contents:'export async function getDepthCreditCostFromDb(){return 1}',loader:'ts'}));
+ b.onLoad({filter:/core\/src\/security\/model-key\.ts$/},()=>({contents:'export function readModelConfig(){throw new Error("model key access forbidden")}',loader:'ts'}));
+ b.onLoad({filter:/core\/src\/db\/drizzle\.ts$/},a=>({contents:fs.readFileSync(a.path,'utf8').replace("dotenv.config({ path: '../../.env' });",''),loader:'ts',resolveDir:path.dirname(a.path)}));
  b.onLoad({filter:/paper-trader-worker\.ts$/},a=>{
  // Validate coordinator candidate without changing shared Worker/security hunks.
  let s=fs.readFileSync(a.path,'utf8').replace("import '../env';",'');
  s=s.slice(0,s.lastIndexOf('\nmain().catch('));
- s=s.replace("import { paperMarketContext }","import { centsFromDecimal } from '@/lib/paper/amount';\nimport { paperMarketContext }").replace('priceCents: Math.round(decision.suggested_price * 100),','priceCents: centsFromDecimal(String(decision.suggested_price)),');
+ s=s.replace("import { paperMarketContext }","import { centsFromDecimal } from '@stockdepth/core/shared/paper/amount';\nimport { paperMarketContext }").replace('priceCents: Math.round(decision.suggested_price * 100),','priceCents: centsFromDecimal(String(decision.suggested_price)),');
  return {contents:s+'\nexport {saveDecision};',loader:'ts',resolveDir:path.dirname(a.path)};
  });
  b.onResolve({filter:/^dotenv$/},()=>({path:'forbidden',namespace:'test'}));

@@ -1,8 +1,8 @@
 import { and, eq } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/lib/db/queries';
-import { db } from '@/lib/db/drizzle';
-import { analysisJobs } from '@/lib/db/schema';
+import { db } from '@stockdepth/core/db/drizzle';
+import { analysisJobs } from '@stockdepth/core/db/schema';
 
 export async function POST(
   _request: NextRequest,

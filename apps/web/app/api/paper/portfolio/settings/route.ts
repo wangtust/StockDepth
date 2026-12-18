@@ -1,9 +1,9 @@
 import { and, eq } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { db } from '@/lib/db/drizzle';
+import { db } from '@stockdepth/core/db/drizzle';
 import { getUser } from '@/lib/db/queries';
-import { paperPortfolios } from '@/lib/db/schema';
+import { paperPortfolios } from '@stockdepth/core/db/schema';
 
 const settingsSchema = z.object({
   portfolioId: z.coerce.number().int().positive(),

@@ -1,6 +1,6 @@
-import { llmModelConfigs, type LlmModelConfig } from '../../apps/web/lib/db/schema';
-import { configFromVersion, readCurrentModelConfig, saveModelVersion } from '../../apps/web/lib/analysis/model-versions';
-import type { db } from '../../apps/web/lib/db/drizzle';
+import { llmModelConfigs, type LlmModelConfig } from '../../packages/core/src/db/schema';
+import { configFromVersion, readCurrentModelConfig, saveModelVersion } from '../../packages/core/src/analysis/models/model-versions';
+import type { db } from '../../packages/core/src/db/drizzle';
 import { eq } from '../../apps/web/node_modules/drizzle-orm';
 type Transaction=Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Reader=typeof db|Transaction;

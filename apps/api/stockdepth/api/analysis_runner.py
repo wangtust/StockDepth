@@ -13,7 +13,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from stockdepth.api.report_persistence import ReportPersistence, signature
+from stockdepth.api.reports.persistence import ReportPersistence, signature
 from stockdepth.api.usage import UsageRecorder
 from stockdepth.api.execution_metrics import save_execution_metrics
 from stockdepth.api.timing import TimingRecorder, CURRENT_TIMING

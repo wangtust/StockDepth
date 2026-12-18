@@ -11,7 +11,7 @@ import {MarkdownRenderer} from '${root}/apps/web/components/markdown-renderer';
 import {AnalysisProgress} from '${root}/apps/web/components/analysis-progress';
 import {AdminReportViewer} from '${root}/apps/web/app/admin/jobs/[id]/admin-report-viewer';
 import AnalysisClient from '${root}/apps/web/app/(dashboard)/dashboard/analysis/analysis-client';
-import {parseProgress} from '${root}/apps/web/lib/analysis/progress-events';
+import {parseProgress} from '${root}/apps/web/features/analysis/progress-events';
 const text=Array.from({length:1500},(_,i)=>'## Section '+i+'\\n\\n**Synthetic** report with [safe link](https://example.invalid) and decimal 0.000026000000.\\n\\n').join('');
 window.reportChars=text.length;const progress='## 1. 模型回复\\n'+text+'\\n调用工具：get_stock_data\\n\x60\x60\x60json\\n{"ticker":"MOCK"}\\n\x60\x60\x60\\n## 2. 工具结果：get_stock_data\\n'+text;
 window.fixtureProgress=progress;window.parsedTurns=parseProgress(progress).length;window.longtasks=[];new PerformanceObserver(list=>window.longtasks.push(...list.getEntries().map(x=>({start:x.startTime,duration:x.duration})))).observe({type:'longtask',buffered:true});

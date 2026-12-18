@@ -1,6 +1,6 @@
 import {publicRateLimited} from '@/lib/http/public-rate-limit';
 import {NextRequest,NextResponse} from 'next/server';
-import {listSharedJobs,sharedCursorPattern} from '@/lib/analysis/shared-jobs';
+import {listSharedJobs,sharedCursorPattern} from '@stockdepth/core/analysis/jobs/shared-jobs';
 import {z} from 'zod';
 export const dynamic='force-dynamic';
 const schema=z.object({ticker:z.string().trim().min(1).max(40).optional(),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),language:z.string().max(40).optional(),before:z.string().regex(sharedCursorPattern).refine(v=>{const t=v.split('_')[0];const n=Date.parse(t);return Number.isFinite(n)&&new Date(n).toISOString()===t;}).optional(),limit:z.coerce.number().int().min(1).max(50).default(20)});

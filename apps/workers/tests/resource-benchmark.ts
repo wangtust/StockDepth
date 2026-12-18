@@ -1,6 +1,6 @@
 import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { ResourceMonitor } from '../src/resources';
+import { ResourceMonitor } from '../src/shared/resources';
 
 async function originalSnapshot() {
   const memory = await readFile('/proc/meminfo', 'utf8');

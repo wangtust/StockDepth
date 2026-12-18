@@ -1,13 +1,13 @@
-import { ensureModelVersion, readModelVersion, loadModelConfigs } from '@/lib/analysis/model-versions';
+import { ensureModelVersion, readModelVersion, loadModelConfigs } from '@stockdepth/core/analysis/models/model-versions';
 import '../env';
-import { isQuotaExhausted, markModelQuotaUnavailable } from '@/lib/analysis/model-availability';
+import { isQuotaExhausted, markModelQuotaUnavailable } from '@stockdepth/core/analysis/models/model-availability';
 import { randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
-import { claimPaperRun, assertPaperOwner, ownedPaper, renewPaper, expireSubmittedRuns, paperLeaseMs } from './paper-ownership';
-import { LostOwnershipError } from './analysis-ownership';
-import { readModelConfig } from '@/lib/security/model-key';
+import { claimPaperRun, assertPaperOwner, ownedPaper, renewPaper, expireSubmittedRuns, paperLeaseMs } from './paper/paper-ownership';
+import { LostOwnershipError } from './analysis/analysis-ownership';
+import { readModelConfig } from '@stockdepth/core/security/model-key';
 import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
-import { db } from '@/lib/db/drizzle';
+import { db } from '@stockdepth/core/db/drizzle';
 import {
   analysisJobs,
   analysisReports,
@@ -18,10 +18,10 @@ import {
   paperPortfolios,
   paperPositions,
   paperTradeDecisions,
-} from '@/lib/db/schema';
-import { centsFromDecimal } from '@/lib/paper/amount';
-import { paperMarketContext } from '@/lib/paper/market-context';
-import { executePaperDecision } from '@/lib/paper/execution';
+} from '@stockdepth/core/db/schema';
+import { centsFromDecimal } from '@stockdepth/core/shared/paper/amount';
+import { paperMarketContext } from '@stockdepth/core/paper/market-context';
+import { executePaperDecision } from '@stockdepth/core/paper/execution';
 
 type ClaimedRun = typeof paperAnalysisRuns.$inferSelect & {
   analysisJob: typeof analysisJobs.$inferSelect;

@@ -3,9 +3,9 @@ import path from 'node:path';
 import {existsSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {db,client} from '../../apps/web/lib/db/drizzle';
-import {users,analysisJobs,analysisReports,activityLogs} from '../../apps/web/lib/db/schema';
-import {setJobVisibility,listSharedJobs,getSharedJob,sanitizeSharedReport} from '../../apps/web/lib/analysis/shared-jobs';
+import {db,client} from '../../packages/core/src/db/drizzle';
+import {users,analysisJobs,analysisReports,activityLogs} from '../../packages/core/src/db/schema';
+import {setJobVisibility,listSharedJobs,getSharedJob,sanitizeSharedReport} from '../../packages/core/src/analysis/jobs/shared-jobs';
 import {eq} from '../../apps/web/node_modules/drizzle-orm';
 async function main(){
  assert(String((await client`select current_database() name`)[0].name).startsWith('stockdepth_regression_'));

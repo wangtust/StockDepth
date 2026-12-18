@@ -15,7 +15,7 @@ from stockdepth.agents.utils.memory import TradingMemoryLog
 from stockdepth.agents.utils.rating import parse_rating
 from stockdepth.api.analysis_runner import save_progress
 from stockdepth.api.execution_metrics import save_execution_metrics
-from stockdepth.api.report_persistence import ReportPersistence
+from stockdepth.api.reports.persistence import ReportPersistence
 from stockdepth.api.usage import UsageRecorder, read_usage
 from stockdepth.providers.request_gate import RequestGate
 from stockdepth.workflows.analyst_execution import build_analyst_execution_plan, effective_analyst_concurrency

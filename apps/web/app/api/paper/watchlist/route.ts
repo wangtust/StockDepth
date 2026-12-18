@@ -1,11 +1,11 @@
 import { and, eq } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { db } from '@/lib/db/drizzle';
+import { db } from '@stockdepth/core/db/drizzle';
 import { getUser } from '@/lib/db/queries';
-import { watchlistItems } from '@/lib/db/schema';
-import { ensureInstrument } from '@/lib/market/catalogue';
-import { normalizeTicker } from '@/lib/market/tickers';
+import { watchlistItems } from '@stockdepth/core/db/schema';
+import { ensureInstrument } from '@stockdepth/core/market/catalogue';
+import { normalizeTicker } from '@stockdepth/core/shared/market/tickers';
 
 const watchlistSchema = z.object({
   ticker: z.string().trim().min(1).max(40),

@@ -11,7 +11,7 @@ import {
   CardHeader,
   CardTitle
 } from '@/components/ui/card';
-import { User } from '@/lib/db/schema';
+import type { User } from '@stockdepth/core/db/schema';
 import { safeJson } from '@/lib/http/safe-json';
 import { RecentlyDeletedJobs } from '@/components/recently-deleted-jobs';
 
@@ -103,7 +103,7 @@ function InviteCodeCard() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Gift className="h-5 w-5 text-orange-600" />
+          <Gift className="h-5 w-5 text-blue-600" />
           Invite Code
         </CardTitle>
       </CardHeader>

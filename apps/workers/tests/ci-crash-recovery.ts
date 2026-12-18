@@ -1,13 +1,13 @@
-import { billingAccounts } from '@/lib/db/schema';
-import { mutateCredits } from '@/lib/credits/ledger';
+import { billingAccounts } from '@stockdepth/core/db/schema';
+import { mutateCredits } from '@stockdepth/core/credits/ledger';
 // Kill a real worker process mid-fixture, then recover through its expired lease.
 import assert from 'node:assert/strict';
 import {spawn, type ChildProcess} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {once} from 'node:events';
 import {eq, sql} from 'drizzle-orm';
-import {db, client} from '@/lib/db/drizzle';
-import {analysisJobs, analysisReports, analysisModelCalls, users} from '@/lib/db/schema';
+import {db, client} from '@stockdepth/core/db/drizzle';
+import {analysisJobs, analysisReports, analysisModelCalls, users} from '@stockdepth/core/db/schema';
 const children: ChildProcess[] = [];
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 async function stop(child: ChildProcess, signal: NodeJS.Signals = 'SIGTERM') {

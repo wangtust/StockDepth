@@ -3,7 +3,7 @@ import { ErrorPresentation } from '@/components/error-presentation';
 import { useState } from 'react';
 import useSWR from 'swr';
 import { jsonFetcher } from '@/lib/http/json-fetcher';
-import type { analysisModelCalls } from '@/lib/db/schema';
+import type { analysisModelCalls } from '@stockdepth/core/db/schema';
 type Call = typeof analysisModelCalls.$inferSelect;
 function addDecimal(left: string | null, right: string | null) {
   if (left == null || right == null) return null;

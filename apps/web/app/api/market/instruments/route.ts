@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getUser } from '@/lib/db/queries';
-import { listInstruments } from '@/lib/market/service';
+import { listInstruments } from '@stockdepth/core/market/service';
 export async function GET(request:Request) {
   if (!await getUser()) return NextResponse.json({error:'Unauthorized'},{status:401});
   const params=new URL(request.url).searchParams;

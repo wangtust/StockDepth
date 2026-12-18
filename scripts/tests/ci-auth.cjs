@@ -22,12 +22,12 @@ const session = compile('apps/web/lib/auth/session.ts', {'next/headers': {cookie
 })}});
 let user = null;
 const admin = compile('apps/web/lib/auth/admin.ts', {
-  '@/lib/db/queries': {getUser: async () => user}, '@/lib/db/drizzle': {db: {}}, '@/lib/db/schema': {},
+  '@/lib/db/queries': {getUser: async () => user}, '@stockdepth/core/db/drizzle': {db: {}}, '@stockdepth/core/db/schema': {},
 });
 let role = null;
 const middleware = compile('apps/web/middleware.ts', {
-  '@/lib/auth/session': session, '@/lib/db/drizzle': {db: {select: () => ({from: () => ({where: () => ({limit: async () => role ? [{role}] : []})})})}},
-  '@/lib/db/schema': {users: {}}, 'drizzle-orm': {and() {}, eq() {}, isNull() {}},
+  '@/lib/auth/session': session, '@stockdepth/core/db/drizzle': {db: {select: () => ({from: () => ({where: () => ({limit: async () => role ? [{role}] : []})})})}},
+  '@stockdepth/core/db/schema': {users: {}}, 'drizzle-orm': {and() {}, eq() {}, isNull() {}},
 }).middleware;
 async function main() {
   assert.equal(await session.getSession(), null);

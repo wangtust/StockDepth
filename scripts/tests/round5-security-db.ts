@@ -3,7 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import postgres from '../../apps/web/node_modules/postgres';
-import { decryptModelKey } from '../../apps/web/lib/security/model-key';
+import { decryptModelKey } from '../../packages/core/src/security/model-key';
 const root = path.resolve(__dirname, '../..');
 const name = 'stockdepth_round5_security_' + Date.now();
 assert.match(name, /^stockdepth_round5_security_[0-9]+$/);

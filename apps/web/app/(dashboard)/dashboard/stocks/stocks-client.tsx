@@ -8,7 +8,7 @@ import { pollingDefaults } from '@/lib/http/polling';
 import { Button } from '@/components/ui/button';
 import { ErrorPresentation } from '@/components/error-presentation';
 import { Input } from '@/components/ui/input';
-import { Instrument, Quote, marketTime } from './market-display';
+import { Instrument, Quote, marketTime } from '@/features/market/market-display';
 
 const readOptions = { ...pollingDefaults, shouldRetryOnError: false };
 export function StocksClient() {

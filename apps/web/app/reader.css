@@ -1,0 +1,136 @@
+/* The toolbar responds to the panel width, including when navigation is collapsed. */
+.reader-header {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: .75rem;
+  padding: 1.1rem clamp(1rem, 2vw, 1.75rem) .85rem;
+  max-height: 48%;
+  overflow: auto;
+  flex: none;
+  container-type: inline-size;
+}
+.reader-header > * { flex: none; }
+.reader-nav, .reader-index, .reader-step, .reader-size, .reader-tabs {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.reader-nav { gap: 10px; font-size: 13px; font-weight: 500; }
+.reader-index, .reader-size, .reader-step {
+  flex: none;
+  position: relative;
+  background: #f5f5f7;
+  border-radius: 10px;
+  color: #45454d;
+  font-variant-numeric: tabular-nums;
+}
+.reader-index { height: 34px; padding: 0 10px; gap: 7px; }
+.reader-current { display: none; }
+.reader-index select { opacity: 0; position: absolute; inset: 0; width: 100%; height: 100%; }
+.reader-index:focus-within { outline: 3px solid #0071e35c; }
+.reader-nav button { height: 34px; min-width: 32px; display: grid; place-items: center; border-radius: 9px; }
+.reader-nav button:disabled { opacity: .3; }
+.reader-nav button:hover:not(:disabled), .reader-index:hover { color: #0066cc; background: #edf4ff; }
+.reader-tabs { position: relative; overflow-x: auto; flex: 1; gap: 4px; scrollbar-width: none; }
+.reader-tabs button { display: block; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(240px,100%); padding: 0 12px; color: #606069; }
+.reader-tabs button:focus-visible { outline-offset: -3px; }
+.reader-tabs button[aria-pressed=true] { color: #005bbc; background: #e8f2ff; font-weight: 600; }
+@container (max-width: 540px) {
+  .reader-nav { gap: 6px; }
+  .reader-index { min-width: 0; flex: 1; height: 38px; color: #005bbc; background: #eaf3ff; }
+  .reader-index svg { flex: none; }
+  .reader-current { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .reader-tabs, .reader-step { display: none; }
+  .reader-count { font-size: 11px; flex: none; }
+  .reader-nav button { min-width: 36px; height: 38px; }
+}
+@container (max-width: 310px) {
+  .reader-index .reader-count { display: none; }
+}
+
+/* Relative line length keeps both Latin and CJK reports readable as text scales. */
+.report-prose {
+  width: 100%;
+  max-width: min(78ch, 816px);
+  margin-inline: auto;
+  font-size: inherit;
+  line-height: 1.8;
+  color: #333339;
+  overflow-wrap: anywhere;
+}
+.report-prose :is(h1,h2,h3,h4) { color: #1d1d1f; line-height: 1.32; }
+.report-prose > :first-child { margin-top: 0; }
+.report-prose > h1 { font-size: clamp(1.5em, 2.1vw, 2.05em); letter-spacing: -.035em; }
+.report-prose > h2 { font-size: 1.38em; margin-top: 1.55em; padding: 0; border: 0; }
+.report-prose > h3 { font-size: 1.13em; margin-top: 1.65em; }
+.report-prose > :is(h1,h2,h3):first-child { margin-top: 0; }
+.report-prose > :is(h1,h2,h3) { margin-bottom: .65em; }
+.report-prose > :is(p,ol,ul) { margin-bottom: 1em; }
+.report-prose li::marker { color: #0066cc; }
+.report-prose a { color: #0066cc; text-decoration-color: #0066cc66; }
+.report-prose blockquote { background: #f2f7ff; border-color: #0071e3; border-radius: 0 12px 12px 0; }
+.report-prose table { font-size: .9em; line-height: 1.55; overflow-wrap: normal; }
+.report-prose th { white-space: nowrap; font-size: .88em; color: #54545c; }
+.report-prose td { min-width: 6rem; }
+.report-prose pre { overflow-wrap: normal; max-width: 100%; font-size: .86em; }
+.report-prose > .overflow-x-auto { max-width: 100%; overscroll-behavior-inline: contain; }
+.reader-scroll {
+  height: 100%;
+  min-width: 0;
+  overflow: auto;
+  padding: clamp(22px, 2.55vw, 46px) clamp(18px, 3.6vw, 64px) 72px;
+  scrollbar-gutter: stable both-edges;
+  scrollbar-width: thin;
+}
+.reader-scroll:focus-visible { outline-offset: -3px; }
+.reader-scroll > :not(.report-prose) { max-width: 960px; margin-inline: auto; }
+@media (max-width: 640px) {
+  .reader-scroll { scrollbar-gutter: auto; }
+  .report-prose td, .report-prose th { padding: 10px; }
+  .reader-header { padding: 14px; gap: 10px; }
+}
+
+.analysis-desk { padding: 24px clamp(16px, 2vw, 36px); }
+.analysis-grid {
+  display: grid;
+  grid-template-columns: clamp(310px, 23vw, 360px) minmax(0,1fr);
+  align-items: start;
+  gap: 20px;
+  --workspace-height: max(490px, calc(100dvh - 196px));
+}
+.analysis-rail { min-width: 0; display: grid; gap: 16px; }
+.analysis-rail [data-slot="card"] { gap: 16px; }
+.analysis-rail :is([data-slot="card-header"],[data-slot="card-content"]) { padding-inline: 16px; }
+.job-items { max-height: calc(var(--workspace-height) - 104px); }
+.reader-card:not([role="dialog"]) { height: var(--workspace-height, 80dvh); position: sticky; top: 16px; }
+.reader-card.admin-reader:not([role="dialog"]) { position: relative; top: auto; height: max(540px, 84dvh); }
+.reader-card[role="dialog"] { box-shadow: 0 18px 100px #121c3640; }
+.reader-expand {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #f5f5f7;
+  color: #333339;
+  width: 36px;
+  height: 36px;
+}
+.reader-expand:hover { color: #0066cc; background: #eaf3ff; }
+@media (max-width: 1160px) {
+  .analysis-desk { padding: 16px 12px; }
+  .analysis-grid { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .analysis-rail { gap: 12px; }
+  .analysis-rail [data-slot="card"] { gap: 8px; padding-block: 12px; }
+  .job-items { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; }
+  .job-metadata { display: none; }
+  .job-items > div { flex: none; width: min(100%, 308px); scroll-snap-align: start; margin: 0; }
+  .job-items button[aria-pressed] { height: 100%; }
+  .reader-card:not([role="dialog"]) { position: static; height: max(420px, calc(100dvh - 24px)); }
+  .reader-card[role="dialog"] { inset: 0; border: 0; border-radius: 0; }
+}
+
+@media (max-width: 480px) {
+  .reader-header .reader-expand { width: 40px; height: 40px; }
+  .reader-header > div:first-child { gap: 4px; }
+  .reader-header > div:first-child > div:first-child { column-gap: 8px; }
+}

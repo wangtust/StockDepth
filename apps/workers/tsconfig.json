@@ -16,17 +16,11 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
-    "incremental": true,
-    "baseUrl": ".",
-    "paths": {
-      "@/*": [
-        "../web/*"
-      ]
-    }
+    "incremental": true
   },
   "include": [
     "src/**/*.ts",
-    "../web/lib/**/*.ts"
+    "env.ts"
   ],
   "exclude": [
     "node_modules"

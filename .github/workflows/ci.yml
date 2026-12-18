@@ -26,6 +26,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-ci
+      - run: pnpm check:architecture
+      - run: pnpm check:core
       - run: pnpm --dir apps/web exec tsc --noEmit --incremental false
       - run: pnpm --dir apps/workers exec tsc --noEmit --incremental false
   python:

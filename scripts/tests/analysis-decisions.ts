@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {extractDecision} from '../../apps/web/lib/analysis/decision-extraction';
+import {extractDecision} from '../../packages/core/src/analysis/reports/decision-extraction';
 for (const [text,action] of [
   ['**Rating**: Buy\n\n**Executive Summary**: Start a position.','buy'],
   ['**Rating**: SELL','sell'],['**Rating**: Hold','hold'],

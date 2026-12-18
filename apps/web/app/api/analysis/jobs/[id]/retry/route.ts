@@ -1,5 +1,5 @@
-import {publicAnalysisJob} from '@/lib/analysis/public-job';
-import {resumeAnalysisJob} from '@/lib/analysis/resume-job';
+import {publicAnalysisJob} from '@stockdepth/core/analysis/jobs/public-job';
+import {resumeAnalysisJob} from '@stockdepth/core/analysis/jobs/resume-job';
 import {NextRequest,NextResponse} from 'next/server';
 import {getUser} from '@/lib/db/queries';
 import {z} from 'zod';

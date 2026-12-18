@@ -1,8 +1,8 @@
 import { and, eq } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
 import { requirePlatformAdminForApi } from '@/lib/auth/admin';
-import { db } from '@/lib/db/drizzle';
-import { analysisModelCalls, analysisReports, paperAnalysisRuns, paperModelCalls } from '@/lib/db/schema';
+import { db } from '@stockdepth/core/db/drizzle';
+import { analysisModelCalls, analysisReports, paperAnalysisRuns, paperModelCalls } from '@stockdepth/core/db/schema';
 import { RequestTiming } from '@/lib/http/request-timing';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

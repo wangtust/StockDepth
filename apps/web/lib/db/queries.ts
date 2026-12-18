@@ -1,7 +1,7 @@
 import { cache } from 'react';
 import { desc, and, eq, isNull } from 'drizzle-orm';
-import { db } from './drizzle';
-import { activityLogs, analysisJobs, billingAccounts, users } from './schema';
+import { db } from '@stockdepth/core/db/drizzle';
+import { activityLogs, analysisJobs, billingAccounts, users } from '@stockdepth/core/db/schema';
 import { cookies } from 'next/headers';
 import { verifyToken } from '@/lib/auth/session';
 import { ensureUserInviteCode } from '@/lib/referrals/invite-codes';

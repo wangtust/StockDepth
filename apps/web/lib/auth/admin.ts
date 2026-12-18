@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
 import { NextResponse } from 'next/server';
 import { getUser } from '@/lib/db/queries';
-import { db } from '@/lib/db/drizzle';
-import { adminAuditLogs, User } from '@/lib/db/schema';
+import { db } from '@stockdepth/core/db/drizzle';
+import { adminAuditLogs, User } from '@stockdepth/core/db/schema';
 
 export const PLATFORM_ADMIN_ROLES = ['admin', 'super_admin'] as const;
 

@@ -1,12 +1,10 @@
-import { desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/page-header';
 import { Search } from 'lucide-react';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
-import { db } from '@core/db/drizzle';
-import { analysisJobs, billingAccounts, users } from '@core/db/schema';
+import { backendJson } from '@/lib/backend/server-api';
 import { adjustUserCredits } from '@/app/admin/actions';
 import { StatusBadge } from '@/app/admin/_components/admin-ui';
 
@@ -26,34 +24,13 @@ export default async function AdminAccountsPage({ searchParams }: PageProps) {
   const { q = '' } = await searchParams;
   const query = q.trim();
 
-  const rows = await db
-    .select({
-      id: users.id,
-      name: users.name,
-      email: users.email,
-      inviteCode: users.inviteCode,
-      analysisCredits: billingAccounts.analysisCredits,
-      planName: billingAccounts.planName,
-      subscriptionStatus: billingAccounts.subscriptionStatus,
-      createdAt: users.createdAt,
-      jobCount: sql<number>`count(distinct ${analysisJobs.id})::int`
-    })
-    .from(users)
-    .leftJoin(billingAccounts, eq(users.id,billingAccounts.userId))
-    .leftJoin(analysisJobs, eq(users.id, analysisJobs.userId))
-    .where(
-      query
-        ? or(
-            ilike(users.email, `%${query}%`),
-            ilike(users.name, `%${query}%`),
-            ilike(users.inviteCode, `%${query.toUpperCase()}%`),
-            sql`${users.id}::text ilike ${`%${query}%`}`
-          )
-        : undefined
-    )
-    .groupBy(users.id,billingAccounts.userId)
-    .orderBy(desc(users.createdAt))
-    .limit(100);
+  type AccountRow = {
+    id: number; name: string | null; email: string; inviteCode: string | null;
+    analysisCredits: number | null; planName: string | null; subscriptionStatus: string | null;
+    createdAt: string; jobCount: number;
+  };
+  const data = await backendJson<{ rows: AccountRow[] }>(`/api/admin/accounts?q=${encodeURIComponent(query)}`);
+  const rows = data?.rows ?? [];
 
   return (
     <div className="space-y-6">

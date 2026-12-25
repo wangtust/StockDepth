@@ -1,7 +1,7 @@
 import { checkoutAction } from '@/lib/payments/actions';
 import { Check, Coins, ShieldCheck, Sparkles } from 'lucide-react';
 import { SubmitButton } from './submit-button';
-import { CREDIT_PACKS } from '@/lib/payments/credit-packs';
+import { CREDIT_PACKS } from '@core/payments/credit-packs';
 
 const FEATURED_PACK_ID = 'credits_50';
 

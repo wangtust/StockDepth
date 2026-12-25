@@ -1,18 +1,14 @@
 import { readFile } from 'fs/promises';
 import net from 'net';
 import os from 'os';
-import { desc, eq, sql } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/page-header';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
-import { getAnalysisConcurrencySettings } from '@core/analysis/concurrency-settings';
+import { backendJson } from '@/lib/backend/server-api';
 import { updateAnalysisConcurrencySettings } from '@/app/admin/actions';
-import { db } from '@core/db/drizzle';
-import { analysisJobs } from '@core/db/schema';
-import { managedWorkerStatus } from '@/lib/service-health';
 import {
   formatAdminDate,
   formatAdminDateTime,
@@ -115,40 +111,17 @@ export default async function AdminSystemPage({ searchParams }: PageProps) {
   const apiPort = Number(apiUrl.port || (apiUrl.protocol === 'https:' ? 443 : 80));
   const webPort = positiveIntegerEnvValue('PORT', 3000);
 
-  const [memInfo, jobStatusRows, recentRunningJobs, serviceStatuses, concurrencySettings] =
-    await Promise.all([
-    readMemInfo(),
-    db
-      .select({
-        status: analysisJobs.status,
-        count: sql<number>`count(*)::int`
-      })
-      .from(analysisJobs)
-      .groupBy(analysisJobs.status)
-      .orderBy(analysisJobs.status),
-    db
-      .select({
-        id: analysisJobs.id,
-        ticker: analysisJobs.ticker,
-        status: analysisJobs.status,
-        externalStatus: analysisJobs.externalStatus,
-        externalPid: analysisJobs.externalPid,
-        startedAt: analysisJobs.startedAt,
-        updatedAt: analysisJobs.updatedAt
-      })
-      .from(analysisJobs)
-      .where(eq(analysisJobs.status, 'running'))
-      .orderBy(desc(analysisJobs.updatedAt))
-      .limit(10)
-    ,
-    Promise.all([
-      tcpStatus('127.0.0.1', webPort),
-      managedWorkerStatus('analysis'),
-      tcpStatus(apiUrl.hostname, apiPort),
-      managedWorkerStatus('paper')
-    ]),
-    getAnalysisConcurrencySettings()
-  ]);
+  const memInfo = await readMemInfo();
+  const systemData = await backendJson<{
+    jobStatusRows: Array<{ status: string; count: number }>;
+    recentRunningJobs: Array<{ id: number; ticker: string; status: string; externalStatus: string | null; externalPid: number | null; startedAt: string | null; updatedAt: string }>;
+    serviceStatuses: Array<'healthy' | 'offline'>;
+    concurrencySettings: { systemConcurrency: number; userConcurrency: number; updatedAt: string | null };
+  }>('/api/admin/system');
+  const jobStatusRows = systemData?.jobStatusRows ?? [];
+  const recentRunningJobs = systemData?.recentRunningJobs ?? [];
+  const serviceStatuses = systemData?.serviceStatuses ?? ['offline', 'offline', 'offline', 'offline'];
+  const concurrencySettings = systemData?.concurrencySettings ?? { systemConcurrency: 4, userConcurrency: 2, updatedAt: null };
 
   const loadAverage = os.loadavg();
   const memoryTotal = memInfo?.MemTotal;

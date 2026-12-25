@@ -9,10 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { PageHeader } from '@/components/page-header';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
-import {
-  getModelConfigsForAdmin,
-  maskApiKey
-} from '@/lib/analysis/model-configs-server';
+import { backendJson } from '@/lib/backend/server-api';
 import { formatAdminDateTime, StatusBadge } from '@/app/admin/_components/admin-ui';
 
 export const dynamic = 'force-dynamic';
@@ -24,7 +21,8 @@ type PageProps = {
 export default async function AdminModelsPage({ searchParams }: PageProps) {
   await requirePlatformAdmin();
   const { saved, created } = await searchParams;
-  const configs = await getModelConfigsForAdmin();
+  const modelsData = await backendJson<{ configs: Array<Record<string, unknown> & { apiKeyMasked?: string }> }>('/api/admin/models');
+  const configs = (modelsData?.configs ?? []) as Array<Record<string, unknown> & { apiKeyMasked?: string; id: number; name: string; provider: string; modelName: string; quickEnabled: boolean; deepEnabled: boolean; isDefault: boolean; isActive: boolean; unavailableReason: string | null; unavailableAt: string | null; updatedAt: string; baseUrl: string; modelOptions: Record<string, string | number | boolean>; inputPrice: string | null; cachePrice: string | null; outputPrice: string | null; apiKey: string }>;
 
   return (
     <div className="space-y-6">
@@ -70,7 +68,7 @@ export default async function AdminModelsPage({ searchParams }: PageProps) {
                 <ModelConfigForm
                   config={{
                     ...config,
-                    apiKeyLabel: maskApiKey(config.apiKey),
+                    apiKeyLabel: config.apiKeyMasked || 'not set',
                     updatedAtLabel: formatAdminDateTime(config.updatedAt)
                   }}
                 />

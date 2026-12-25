@@ -1,4 +1,3 @@
-import { eq, desc, ilike, or } from 'drizzle-orm';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,8 +5,7 @@ import { Select } from '@/components/ui/select';
 import { PageHeader } from '@/components/page-header';
 import { Search } from 'lucide-react';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
-import { db } from '@core/db/drizzle';
-import { billingAccounts, users } from '@core/db/schema';
+import { backendJson } from '@/lib/backend/server-api';
 import { setUserRole, setUserStatus } from '@/app/admin/actions';
 import { formatAdminDateTime, StatusBadge } from '@/app/admin/_components/admin-ui';
 
@@ -33,26 +31,12 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
   const query = q.trim();
   const canManageRoles = admin.role === 'super_admin';
 
-  const rows = await db
-    .select({
-      id: users.id,
-      name: users.name,
-      email: users.email,
-      role: users.role,
-      status: users.status,
-      createdAt: users.createdAt,
-      analysisCredits: billingAccounts.analysisCredits,
-      inviteCode: users.inviteCode
-    })
-    .from(users)
-    .leftJoin(billingAccounts, eq(users.id,billingAccounts.userId))
-    .where(
-      query
-        ? or(ilike(users.email, `%${query}%`), ilike(users.name, `%${query}%`))
-        : undefined
-    )
-    .orderBy(desc(users.createdAt))
-    .limit(100);
+  type UserRow = {
+    id: number; name: string | null; email: string; role: string; status: string;
+    createdAt: string; analysisCredits: number | null; inviteCode: string | null;
+  };
+  const data = await backendJson<{ rows: UserRow[] }>(`/api/admin/users?q=${encodeURIComponent(query)}`);
+  const rows = data?.rows ?? [];
 
   return (
     <div className="space-y-6">

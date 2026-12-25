@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import {listSharedJobs,sharedCursorPattern} from '@/lib/analysis/shared-jobs';
+import {sharedCursorPattern} from '@core/analysis/shared-jobs';
+import {backendJson} from '@/lib/backend/server-api';
 import {z} from 'zod';
 import {Input} from '@/components/ui/input';
 import {Select} from '@/components/ui/select';
@@ -12,7 +13,10 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
  const cursor=z.string().regex(sharedCursorPattern).safeParse(params.before);
  const before=cursor.success&&Number.isFinite(Date.parse(cursor.data.split('_')[0]))&&new Date(cursor.data.split('_')[0]).toISOString()===cursor.data.split('_')[0]?cursor.data:undefined;
  const date=params.date&&/^\d{4}-\d{2}-\d{2}$/.test(params.date)?params.date:undefined;
- const result=await listSharedJobs({ticker,date,language,before,limit:20});
+ const qs=new URLSearchParams();if(ticker)qs.set('ticker',ticker);if(date)qs.set('date',date);if(language)qs.set('language',language);if(before)qs.set('before',before);qs.set('limit','20');
+ type PublicJobRow = { publicId: string; ticker: string; tradeDate: string; language: string; depth: number; publishedAt: string | null };
+ type PublicJobsResult = { jobs: PublicJobRow[]; nextCursor: string | null };
+ const result=(await backendJson<PublicJobsResult>(`/api/public/jobs?${qs}`))||{jobs:[],nextCursor:null};
  const next=new URLSearchParams({...ticker?{ticker}:{},...date?{date}:{},...language?{language}:{},before:result.nextCursor||''});
  return <main className="min-h-[calc(100dvh-65px)] bg-slate-50 px-4 py-10 sm:px-6 lg:px-8">
   <div className="mx-auto max-w-5xl space-y-6">
@@ -51,7 +55,7 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
       </div>
       <div className="text-right text-sm text-slate-500">
        <p>Anonymous</p>
-       <p className="mt-0.5 text-xs tabular">Published {job.publishedAt?.toISOString().slice(0,10)}</p>
+       <p className="mt-0.5 text-xs tabular">Published {job.publishedAt ? String(job.publishedAt).slice(0, 10) : ''}</p>
       </div>
      </div>
     </Link>)}

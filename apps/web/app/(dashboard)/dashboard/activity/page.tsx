@@ -14,7 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { ActivityType } from '@core/db/schema';
-import { getActivityLogs } from '@/lib/db/queries';
+import { backendJson } from '@/lib/backend/server-api';
 
 const iconMap: Record<ActivityType, LucideIcon> = {
   [ActivityType.SIGN_UP]: UserPlus,
@@ -74,7 +74,8 @@ function formatAction(action: ActivityType): string {
 }
 
 export default async function ActivityPage() {
-  const logs = await getActivityLogs();
+  const data = await backendJson<{ logs: Array<{ id: number; action: string; timestamp: string; ipAddress: string | null }> }>('/api/account/activity');
+  const logs = (data?.logs || []) as Array<{ id: number; action: ActivityType; timestamp: string; ipAddress: string | null }>;
 
   return (
     <section className="flex-1 p-4 lg:p-8">

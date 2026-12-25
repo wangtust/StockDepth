@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/page-header';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
-import { getAnalysisPricingRows } from '@/lib/analysis/pricing-server';
+import { backendJson } from '@/lib/backend/server-api';
 import { updateAnalysisPricing } from '@/app/admin/actions';
 import { formatAdminDateTime } from '@/app/admin/_components/admin-ui';
 
@@ -23,7 +23,8 @@ async function updateAnalysisPricingAction(formData: FormData) {
 export default async function AdminPricingPage({ searchParams }: PageProps) {
   await requirePlatformAdmin();
   const { saved } = await searchParams;
-  const rows = await getAnalysisPricingRows();
+  const pricingData = await backendJson<{ rows: Array<{ depth: number; label: string; creditCost: number; updatedAt: string | null }> }>('/api/admin/pricing');
+  const rows = pricingData?.rows ?? [];
   const byDepth = Object.fromEntries(rows.map((row) => [row.depth, row]));
 
   return (

@@ -28,7 +28,7 @@ import {
   getDepthCreditCostFromConfig,
   getDepthLabel,
   normalizePricingConfig
-} from '@/lib/analysis/pricing';
+} from '@core/analysis/pricing';
 
 import { ResumeWithModels, type ResumeSelection } from '@/components/resume-with-models';
 import { AnalysisUsage, type UsageJob, type UsageCall } from '@/components/analysis-usage';

@@ -1,7 +1,7 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import { Manrope } from 'next/font/google';
-import { getAccountForUser, getPublicUser } from '@/lib/db/queries';
+import { backendJson } from '@/lib/backend/server-api';
 import { DataCache } from '@/components/data-cache';
 
 export const metadata: Metadata = {
@@ -25,9 +25,17 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  type SessionUser = {
+    id?: number;
+    inviteCode?: string | null;
+    email?: string;
+    name?: string | null;
+    role?: string;
+    status?: string;
+  };
   const [publicUser, account] = await Promise.all([
-    getPublicUser(),
-    getAccountForUser()
+    backendJson<SessionUser>('/api/user'),
+    backendJson<{ analysisCredits?: number | null }>('/api/account')
   ]);
 
   return (

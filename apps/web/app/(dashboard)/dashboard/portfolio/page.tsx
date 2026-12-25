@@ -31,7 +31,7 @@ import {
   getDepthCreditCostFromConfig,
   getDepthLabel,
   normalizePricingConfig
-} from '@/lib/analysis/pricing';
+} from '@core/analysis/pricing';
 import { cn } from '@/lib/utils';
 import useSWR from 'swr';
 import { QuoteDisplay, centsUnits, exactMoney, positionValue, type ValuedPosition } from '../stocks/market-display';

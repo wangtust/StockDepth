@@ -1,16 +1,13 @@
-import { jobModelFields } from '@/lib/analysis/job-models';
 import { ErrorPresentation } from '@/components/error-presentation';
 import { LiveAnalysisRefresh } from '@/components/live-analysis-refresh';
 import { ModelCosts } from '@/app/admin/_components/model-costs';
 import { AnalysisUsage, AnalysisTimer } from '@/components/analysis-usage';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { and, eq, sql } from 'drizzle-orm';
 import { ArrowLeft, RefreshCcw, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
-import { db } from '@core/db/drizzle';
-import { analysisJobs, analysisReports, analysisModelCalls, paperAnalysisRuns, paperModelCalls, users } from '@core/db/schema';
+import { backendJson } from '@/lib/backend/server-api';
 import { cancelAnalysisJob, retryAnalysisJob } from '@/app/admin/actions';
 import {
   formatAdminDateTime,
@@ -55,69 +52,15 @@ export default async function AdminJobDetailPage({ params, searchParams }: PageP
     notFound();
   }
 
-  const [job] = await db
-    .select({
-      id: analysisJobs.id,
-      runId: analysisJobs.runId,
-      ticker: analysisJobs.ticker,
-      tradeDate: analysisJobs.tradeDate,
-      language: analysisJobs.language,
-      depth: analysisJobs.depth,
-      analysts: analysisJobs.analysts,
-      provider: jobModelFields.provider,
-      quickModel: jobModelFields.quickModel,
-      deepModel: jobModelFields.deepModel,
-      status: analysisJobs.status,
-      hiddenAt: analysisJobs.hiddenAt,
-      externalStatus: analysisJobs.externalStatus,
-      externalPid: analysisJobs.externalPid,
-      errorMessage: analysisJobs.errorMessage,
-      createdAt: analysisJobs.createdAt,
-      inputTokens: analysisJobs.inputTokens,
-      outputTokens: analysisJobs.outputTokens,
-      totalTokens: analysisJobs.totalTokens,
-      tokenUsageComplete: analysisJobs.tokenUsageComplete,
-      startedAt: analysisJobs.startedAt,
-      completedAt: analysisJobs.completedAt,
-      updatedAt: analysisJobs.updatedAt,
-      userId: users.id,
-      userEmail: users.email
-    })
-    .from(analysisJobs)
-    .leftJoin(users, eq(analysisJobs.userId, users.id))
-    .where(eq(analysisJobs.id, jobId))
-    .limit(1);
+  const data = await backendJson<any>(`/api/admin/jobs/${jobId}`);
+  const job = data?.job;
+  const cost = data?.cost;
+  const paperCost = data?.paperCost;
+  const reports = (data?.reports ?? []) as Array<{ id: number; reportKey: string; title: string; relativePath: string | null; content: string; updatedAt: string | null }>;
 
   if (!job) {
     notFound();
   }
-
-  const [[cost], [paperCost], reports] = await Promise.all([
-    db.select({
-      count: sql<number>`count(*)::int`, knownCount: sql<number>`count(${analysisModelCalls.estimatedCost})::int`,
-      total: sql<string>`coalesce(sum(${analysisModelCalls.estimatedCost}), 0)::text`,
-      complete: sql<boolean>`coalesce(bool_and(${analysisModelCalls.costComplete}), false)`
-    }).from(analysisModelCalls).where(eq(analysisModelCalls.jobId, jobId)),
-    db.select({
-      count: sql<number>`count(*)::int`, knownCount: sql<number>`count(${paperModelCalls.estimatedCost})::int`,
-      total: sql<string>`coalesce(sum(${paperModelCalls.estimatedCost}), 0)::text`,
-      complete: sql<boolean>`coalesce(bool_and(${paperModelCalls.costComplete}), false)`
-    }).from(paperModelCalls).innerJoin(paperAnalysisRuns, eq(paperAnalysisRuns.id, paperModelCalls.paperRunId))
-      .where(eq(paperAnalysisRuns.analysisJobId, jobId)),
-
-    db
-      .select({
-        id: analysisReports.id,
-        reportKey: analysisReports.reportKey,
-        title: analysisReports.title,
-        relativePath: analysisReports.relativePath,
-        content: sql<string>`''`,
-        updatedAt: analysisReports.updatedAt
-      })
-      .from(analysisReports)
-      .where(and(eq(analysisReports.jobId, jobId), eq(analysisReports.userId, job.userId!)))
-      .orderBy(analysisReports.id)
-  ]);
 
   const selectedReport =
     reports.find((report) => report.reportKey === selectedReportParam) || reports[0];
@@ -178,11 +121,11 @@ export default async function AdminJobDetailPage({ params, searchParams }: PageP
         </div>
       </div>
 
-      <ModelCosts jobId={jobId} {...cost} paper={paperCost} complete={job.tokenUsageComplete && cost.count > 0 && cost.complete} version={job.updatedAt.toISOString()} />
+      <ModelCosts jobId={jobId} {...cost} paper={paperCost} complete={job.tokenUsageComplete && cost.count > 0 && cost.complete} version={String(job.updatedAt)} />
       <AnalysisUsage showDiagnostics job={job} />
       <AdminReportViewer
         jobId={jobId}
-        version={job.updatedAt.toISOString()}
+        version={String(job.updatedAt)}
         reports={reports.map((report) => ({
           id: report.id,
           reportKey: report.reportKey,

@@ -1,14 +1,15 @@
 import {notFound} from 'next/navigation';
 import Link from 'next/link';
 import {z} from 'zod';
-import {getSharedJob} from '@/lib/analysis/shared-jobs';
+import {backendJson} from '@/lib/backend/server-api';
 import {MarkdownRenderer} from '@/components/markdown-renderer';
 import {ArrowLeft, FileText} from 'lucide-react';
 export const dynamic='force-dynamic';
 export const metadata={robots:{index:false,follow:false}};
 export default async function Page({params}:{params:Promise<{publicId:string}>}) {
  const {publicId}=await params;if(!z.string().uuid().safeParse(publicId).success)notFound();
- const result=await getSharedJob(publicId);if(!result)notFound();
+ type PublicJobDetail = { job: { ticker: string; tradeDate: string; language: string; depth: number }; reports: Array<{ reportKey: string; title: string; content: string }> };
+ const result=await backendJson<PublicJobDetail>(`/api/public/jobs/${encodeURIComponent(publicId)}`);if(!result)notFound();
  return <main className="min-h-[calc(100dvh-65px)] bg-slate-50 px-4 py-10 sm:px-6 lg:px-8">
   <div className="mx-auto max-w-4xl space-y-8">
    <Link href="/public/jobs" className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-slate-600 transition-colors hover:text-slate-950">

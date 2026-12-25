@@ -1,15 +1,16 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { createCheckoutSession, createCustomerPortalSession } from './stripe';
-import { withUser } from '@/lib/auth/middleware';
+import { proxyToBackend } from '@/lib/backend/server-api';
 
-export const checkoutAction = withUser(async (formData, user) => {
+export const checkoutAction = async (formData: FormData) => {
   const packId = String(formData.get('packId') || '');
-  await createCheckoutSession({ user, packId });
-});
-
-export const customerPortalAction = withUser(async (_, user) => {
-  const portalSession = await createCustomerPortalSession(user);
-  redirect(portalSession.url);
-});
+  const { status, data } = await proxyToBackend('/api/stripe/checkout', { packId });
+  if (data?.url) {
+    redirect(String(data.url));
+  }
+  if (status === 401) {
+    redirect(`/sign-in?redirect=checkout&packId=${encodeURIComponent(packId)}`);
+  }
+  redirect('/pricing');
+};

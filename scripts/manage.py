@@ -14,6 +14,7 @@ STATE = ROOT / 'var/processes.json'
 RUNTIME = Path(os.environ['STOCKDEPTH_RUNTIME_BIN'])
 SERVICES = {
     'api': (ROOT / 'apps/api', [str(RUNTIME / 'python'), '-m', 'stockdepth.api.server']),
+    'backend': (ROOT / 'apps/backend', [str(RUNTIME / 'tsx'), 'src/server.ts']),
     'web': (ROOT / 'apps/web', [str(RUNTIME / 'pnpm'), 'start', '--hostname', '0.0.0.0']),
     'analysis': (ROOT / 'apps/workers', [str(RUNTIME / 'tsx'), 'src/analysis-worker.ts']),
     'market': (ROOT / 'apps/workers', [str(RUNTIME / 'tsx'), 'src/market-worker.ts']),
@@ -35,7 +36,7 @@ def main():
     parser.add_argument('action', choices=['start', 'stop', 'status', 'restart', 'build'])
     parser.add_argument('services', nargs='*')
     args = parser.parse_args()
-    names = args.services or ['api', 'web', 'analysis', 'market']
+    names = args.services or ['api', 'backend', 'web', 'analysis', 'market']
     if any(name not in SERVICES for name in names):
         parser.error('services must be api, web, analysis, paper or market')
     ROOT.joinpath('var').mkdir(exist_ok=True)

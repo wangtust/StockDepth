@@ -1,8 +1,8 @@
 import 'server-only';
 
 import { asc, eq } from 'drizzle-orm';
-import { db } from '@/lib/db/drizzle';
-import { analysisPricing } from '@/lib/db/schema';
+import { db } from '@core/db/drizzle';
+import { analysisPricing } from '@core/db/schema';
 import {
   DEPTH_CREDIT_COSTS,
   type AnalysisDepth,

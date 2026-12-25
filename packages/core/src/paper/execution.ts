@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
-import { db } from '@/lib/db/drizzle';
+import { db } from '../db/drizzle';
 import { executionQuote } from '../market/service';
-import { paperTradeDecisions } from '@/lib/db/schema';
+import { paperTradeDecisions } from '../db/schema';
 import { applyTrade, integerAmount, lockPortfolio, lockPositions, PaperTradeError, Portfolio, Position } from './trading';
 
 type Decision = typeof paperTradeDecisions.$inferSelect;

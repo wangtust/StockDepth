@@ -1,9 +1,9 @@
-import { llmModelConfigVersions } from '../db/schema';
+import { llmModelConfigVersions } from '@core/db/schema';
 import 'server-only';
-import { enrichPositions } from '../market/service';
+import { enrichPositions } from '@core/market/service';
 
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
-import { db } from '@/lib/db/drizzle';
+import { db } from '@core/db/drizzle';
 import { getAnalysisPricingConfig } from '@/lib/analysis/pricing-server';
 import {
   analysisJobs,
@@ -14,7 +14,7 @@ import {
   paperTradeDecisions,
   llmModelConfigs,
   watchlistItems
-} from '@/lib/db/schema';
+} from '@core/db/schema';
 
 const portfolioFields = {
   id: paperPortfolios.id,

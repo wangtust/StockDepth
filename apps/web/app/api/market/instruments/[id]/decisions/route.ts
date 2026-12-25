@@ -2,8 +2,8 @@ import { jobModelFields } from '@/lib/analysis/job-models';
 import { NextResponse } from 'next/server';
 import { and, asc, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
 import { getUser } from '@/lib/db/queries';
-import { db } from '@/lib/db/drizzle';
-import { analysisDecisions, analysisJobs, dailyPrices, instruments } from '@/lib/db/schema';
+import { db } from '@core/db/drizzle';
+import { analysisDecisions, analysisJobs, dailyPrices, instruments } from '@core/db/schema';
 
 function validDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;

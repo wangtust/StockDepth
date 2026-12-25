@@ -1,14 +1,14 @@
 import { mutateCredits } from '@/lib/credits/ledger';
 import Stripe from 'stripe';
 import { redirect } from 'next/navigation';
-import { User, billingAccounts } from '@/lib/db/schema';
+import { User, billingAccounts } from '@core/db/schema';
 import {
   getUserByStripeCustomerId,
   getUserWithBilling,
   getUser,
   updateUserSubscription
 } from '@/lib/db/queries';
-import { db } from '@/lib/db/drizzle';
+import { db } from '@core/db/drizzle';
 import { eq } from 'drizzle-orm';
 import { getCreditPack } from '@/lib/payments/credit-packs';
 

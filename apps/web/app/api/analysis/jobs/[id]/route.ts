@@ -4,8 +4,8 @@ import { RequestTiming } from '@/lib/http/request-timing';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/lib/db/queries';
-import { db } from '@/lib/db/drizzle';
-import { analysisJobs, analysisReports } from '@/lib/db/schema';
+import { db } from '@core/db/drizzle';
+import { analysisJobs, analysisReports } from '@core/db/schema';
 import { createHash } from 'node:crypto';
 
 export async function GET(

@@ -1,8 +1,8 @@
 import { lockBillingAccounts, mutateCredits } from '@/lib/credits/ledger';
-import { ModelSelectionError, pinModelVersions } from '@/lib/analysis/model-versions';
+import { ModelSelectionError, pinModelVersions } from '@core/analysis/model-versions';
 import { analysisDateSchema } from '@/lib/analysis/date-validation';
 import { publicAnalysisJob } from '@/lib/analysis/public-job';
-import { ensureInstrument } from '@/lib/market/catalogue';
+import { ensureInstrument } from '@core/market/catalogue';
 import { getJobsPage } from '@/lib/analysis/jobs-page';
 import { RequestTiming } from '@/lib/http/request-timing';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -10,13 +10,13 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getUser } from '@/lib/db/queries';
-import { db } from '@/lib/db/drizzle';
+import { db } from '@core/db/drizzle';
 import {
   llmModelConfigs,
   analysisJobs,
-} from '@/lib/db/schema';
+} from '@core/db/schema';
 import { getDepthCreditCostFromDb } from '@/lib/analysis/pricing-server';
-import { normalizeTicker } from '@/lib/market/tickers';
+import { normalizeTicker } from '@core/market/tickers';
 
 const createJobSchema = z.object({
   ticker: z.string().trim().min(1).max(40),

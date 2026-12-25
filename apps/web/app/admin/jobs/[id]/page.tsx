@@ -9,8 +9,8 @@ import { and, eq, sql } from 'drizzle-orm';
 import { ArrowLeft, RefreshCcw, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
-import { db } from '@/lib/db/drizzle';
-import { analysisJobs, analysisReports, analysisModelCalls, paperAnalysisRuns, paperModelCalls, users } from '@/lib/db/schema';
+import { db } from '@core/db/drizzle';
+import { analysisJobs, analysisReports, analysisModelCalls, paperAnalysisRuns, paperModelCalls, users } from '@core/db/schema';
 import { cancelAnalysisJob, retryAnalysisJob } from '@/app/admin/actions';
 import {
   formatAdminDateTime,
@@ -138,20 +138,20 @@ export default async function AdminJobDetailPage({ params, searchParams }: PageP
       <LiveAnalysisRefresh enabled={['running', 'queued'].includes(job.status)} />
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
-          <Button asChild variant="ghost" className="-ml-3 mb-2">
+          <Button asChild variant="ghost" className="-ml-3 mb-2 rounded-lg">
             <Link href="/admin/jobs">
               <ArrowLeft className="h-4 w-4" />
               Jobs
             </Link>
           </Button>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-semibold text-slate-950">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
               Trading Analysis Report: {job.ticker}
             </h1>
             <StatusBadge status={job.status} />
             {job.hiddenAt && <span className="text-sm text-slate-500">Deleted by user (hidden from user lists only)</span>}
           </div>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-600 tabular">
             Job #{job.id} · {job.tradeDate} · {reports.length} sections · <AnalysisTimer job={job} />
           </p>
         </div>
@@ -160,7 +160,7 @@ export default async function AdminJobDetailPage({ params, searchParams }: PageP
           {job.status === 'failed' && (
             <form action={retryAnalysisJobAction}>
               <input type="hidden" name="jobId" value={job.id} />
-              <Button type="submit" variant="outline">
+              <Button type="submit" variant="outline" className="rounded-lg">
                 <RefreshCcw className="h-4 w-4" />
                 Retry
               </Button>
@@ -169,7 +169,7 @@ export default async function AdminJobDetailPage({ params, searchParams }: PageP
           {['queued', 'running'].includes(job.status) && (
             <form action={cancelAnalysisJobAction}>
               <input type="hidden" name="jobId" value={job.id} />
-              <Button type="submit" variant="destructive">
+              <Button type="submit" variant="destructive" className="rounded-lg">
                 <XCircle className="h-4 w-4" />
                 Cancel
               </Button>

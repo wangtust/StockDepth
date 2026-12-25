@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { analysisJobs } from '@/lib/db/schema';
+import { analysisJobs } from '@core/db/schema';
 
 // Display-only projections: version references remain the only execution input.
 // Legacy evidence is never substituted for a reliable pinned version.

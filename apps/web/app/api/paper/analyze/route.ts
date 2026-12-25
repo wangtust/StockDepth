@@ -1,15 +1,15 @@
 import { lockBillingAccounts, mutateCredits } from '@/lib/credits/ledger';
-import { ModelSelectionError, pinModelVersions } from '@/lib/analysis/model-versions';
+import { ModelSelectionError, pinModelVersions } from '@core/analysis/model-versions';
 import { analysisDateSchema } from '@/lib/analysis/date-validation';
 import { publicAnalysisJob } from '@/lib/analysis/public-job';
-import { AmountRangeError } from '@/lib/paper/amount';
+import { AmountRangeError } from '@core/paper/amount';
 import { buildPortfolioContext } from '@/lib/paper/portfolio-context';
-import { ensureInstrument } from '@/lib/market/catalogue';
+import { ensureInstrument } from '@core/market/catalogue';
 import { and, eq, inArray } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { db } from '@/lib/db/drizzle';
+import { db } from '@core/db/drizzle';
 import { getUser } from '@/lib/db/queries';
 import { getDefaultModelConfig } from '@/lib/analysis/model-configs-server';
 import { getDepthCreditCostFromDb } from '@/lib/analysis/pricing-server';
@@ -19,8 +19,8 @@ import {
   paperPortfolios,
   paperPositions,
   watchlistItems
-} from '@/lib/db/schema';
-import { normalizeTicker } from '@/lib/market/tickers';
+} from '@core/db/schema';
+import { normalizeTicker } from '@core/market/tickers';
 
 const analyzeSchema = z.object({
   portfolioId: z.coerce.number().int().positive(),

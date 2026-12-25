@@ -1,4 +1,4 @@
-import { AmountRangeError } from '@/lib/paper/amount';
+import { AmountRangeError } from '@core/paper/amount';
 import { NextResponse } from 'next/server';
 import { getUser } from '@/lib/db/queries';
 import { RequestTiming } from '@/lib/http/request-timing';

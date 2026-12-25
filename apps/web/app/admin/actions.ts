@@ -1,10 +1,10 @@
 'use server';
-import { saveModelVersion, readCurrentModelConfig } from '@/lib/analysis/model-versions';
+import { saveModelVersion, readCurrentModelConfig } from '@core/analysis/model-versions';
 
 import { adjustCreditBalance } from '@/lib/credits/admin-adjustment';
-import { modelConfigWrite, encryptModelKey } from '@/lib/security/model-key';
+import { modelConfigWrite, encryptModelKey } from '@core/security/model-key';
 
-import { isAnalysisRunner } from '@/lib/analysis/runner-process';
+import { isAnalysisRunner } from '@core/analysis/runner-process';
 import { testModelConnection } from '@/lib/analysis/test-model-server';
 import { revalidatePath } from 'next/cache';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
@@ -12,15 +12,15 @@ import { z } from 'zod';
 import { requirePlatformAdmin, requireSuperAdmin, writeAdminAuditLog } from '@/lib/auth/admin';
 import {
   upsertAnalysisConcurrencySettings
-} from '@/lib/analysis/concurrency-settings';
-import { db } from '@/lib/db/drizzle';
+} from '@core/analysis/concurrency-settings';
+import { db } from '@core/db/drizzle';
 import {
   adminAuditLogs,
   analysisPricing,
   analysisJobs,
   llmModelConfigs,
   users
-} from '@/lib/db/schema';
+} from '@core/db/schema';
 import { getDepthLabel } from '@/lib/analysis/pricing';
 
 const userIdSchema = z.coerce.number().int().positive();

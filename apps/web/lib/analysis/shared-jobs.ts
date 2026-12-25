@@ -1,6 +1,6 @@
 import {and,eq,isNull,sql} from 'drizzle-orm';
-import {db} from '../db/drizzle';
-import {analysisJobs as jobs,analysisReports as reports,users,activityLogs} from '../db/schema';
+import {db} from '@core/db/drizzle';
+import {analysisJobs as jobs,analysisReports as reports,users,activityLogs} from '@core/db/schema';
 
 export async function setJobVisibility(userId:number,id:number,visibility:'public'|'private') {
   return db.transaction(async tx=>{

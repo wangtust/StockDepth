@@ -6,11 +6,12 @@ import { redirect } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/page-header';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
-import { getAnalysisConcurrencySettings } from '@/lib/analysis/concurrency-settings';
+import { getAnalysisConcurrencySettings } from '@core/analysis/concurrency-settings';
 import { updateAnalysisConcurrencySettings } from '@/app/admin/actions';
-import { db } from '@/lib/db/drizzle';
-import { analysisJobs } from '@/lib/db/schema';
+import { db } from '@core/db/drizzle';
+import { analysisJobs } from '@core/db/schema';
 import { managedWorkerStatus } from '@/lib/service-health';
 import {
   formatAdminDate,
@@ -230,20 +231,18 @@ export default async function AdminSystemPage({ searchParams }: PageProps) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-950">System</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Runtime resources, worker configuration, and current queue pressure.
-        </p>
-      </div>
+      <PageHeader
+        title="System"
+        description="Runtime resources, worker configuration, and current queue pressure."
+      />
 
       {saved === '1' && (
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
           Concurrency settings saved successfully.
         </div>
       )}
 
-      <Card className="rounded-md">
+      <Card>
         <CardHeader>
           <CardTitle>Concurrency Limits</CardTitle>
         </CardHeader>
@@ -309,21 +308,19 @@ export default async function AdminSystemPage({ searchParams }: PageProps) {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {resourceCards.map((item) => (
-          <Card key={item.label} className="rounded-md">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-slate-600">
+          <Card key={item.label} className="py-5">
+            <CardContent className="px-6">
+              <p className="text-sm font-medium text-slate-500">
                 {item.label}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-semibold text-slate-950">{item.value}</div>
+              </p>
+              <div className="mt-1.5 text-2xl font-bold tracking-tight text-slate-950 tabular">{item.value}</div>
               <p className="mt-1 text-sm text-slate-500">{item.detail}</p>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      <Card className="rounded-md">
+      <Card>
         <CardHeader>
           <CardTitle>Service Health</CardTitle>
         </CardHeader>
@@ -332,7 +329,7 @@ export default async function AdminSystemPage({ searchParams }: PageProps) {
             {serviceCards.map((service) => (
               <div
                 key={service.label}
-                className="rounded-md border border-slate-200 bg-white p-4"
+                className="rounded-lg border border-slate-200 bg-slate-50/50 p-4 transition-colors hover:border-slate-300 hover:bg-white"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="font-medium text-slate-950">{service.label}</div>
@@ -346,7 +343,7 @@ export default async function AdminSystemPage({ searchParams }: PageProps) {
       </Card>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-        <Card className="rounded-md">
+        <Card>
           <CardHeader>
             <CardTitle>Worker Configuration</CardTitle>
           </CardHeader>
@@ -358,23 +355,23 @@ export default async function AdminSystemPage({ searchParams }: PageProps) {
                   className="grid gap-2 py-3 text-sm sm:grid-cols-[220px_1fr]"
                 >
                   <div className="font-medium text-slate-600">{label}</div>
-                  <div className="break-all text-slate-950">{value}</div>
+                  <div className="break-all text-slate-950 tabular">{value}</div>
                 </div>
               ))}
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-md">
+        <Card>
           <CardHeader>
             <CardTitle>Queue Snapshot</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 gap-3">
               {queueCards.map((item) => (
-                <div key={item.label} className="rounded-md border border-slate-200 p-3">
-                  <div className="text-xs uppercase text-slate-500">{item.label}</div>
-                  <div className="mt-1 text-2xl font-semibold text-slate-950">
+                <div key={item.label} className="rounded-lg border border-slate-200 bg-slate-50/50 p-3.5">
+                  <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{item.label}</div>
+                  <div className="mt-1 text-2xl font-bold tracking-tight text-slate-950 tabular">
                     {item.value}
                   </div>
                 </div>
@@ -384,7 +381,7 @@ export default async function AdminSystemPage({ searchParams }: PageProps) {
         </Card>
       </div>
 
-      <Card className="rounded-md">
+      <Card>
         <CardHeader>
           <CardTitle>Running Jobs</CardTitle>
         </CardHeader>
@@ -392,33 +389,33 @@ export default async function AdminSystemPage({ searchParams }: PageProps) {
           {recentRunningJobs.length ? (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-sm">
-                <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
-                    <th className="py-3 pr-4">Job</th>
-                    <th className="py-3 pr-4">External</th>
-                    <th className="py-3 pr-4">Started</th>
-                    <th className="py-3 pr-4">Updated</th>
+                    <th className="py-3 pr-4 font-medium">Job</th>
+                    <th className="py-3 pr-4 font-medium">External</th>
+                    <th className="py-3 pr-4 font-medium">Started</th>
+                    <th className="py-3 pr-4 font-medium">Updated</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {recentRunningJobs.map((job) => (
-                    <tr key={job.id}>
+                    <tr key={job.id} className="transition-colors hover:bg-slate-50/70">
                       <td className="py-3 pr-4">
-                        <div className="font-medium text-slate-950">
+                        <div className="font-medium text-slate-950 tabular">
                           #{job.id} {job.ticker}
                         </div>
                         <div className="mt-1"><StatusBadge status={job.status} /></div>
                       </td>
                       <td className="py-3 pr-4">
                         <div>{job.externalStatus || 'no external status'}</div>
-                        <div className="text-xs text-slate-500">
+                        <div className="text-xs text-slate-500 tabular">
                           {job.externalPid ? `pid ${job.externalPid}` : 'no pid'}
                         </div>
                       </td>
-                      <td className="py-3 pr-4 text-slate-600">
+                      <td className="py-3 pr-4 text-slate-600 tabular">
                         {formatAdminDate(job.startedAt)}
                       </td>
-                      <td className="py-3 pr-4 text-slate-600">
+                      <td className="py-3 pr-4 text-slate-600 tabular">
                         <div>{formatAdminDate(job.updatedAt)}</div>
                         <div className="text-xs text-slate-500">
                           {formatElapsed(job.startedAt || job.updatedAt)}
@@ -430,7 +427,7 @@ export default async function AdminSystemPage({ searchParams }: PageProps) {
               </table>
             </div>
           ) : (
-            <p className="text-sm text-slate-500">No running jobs.</p>
+            <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center text-sm text-slate-500">No running jobs.</p>
           )}
         </CardContent>
       </Card>

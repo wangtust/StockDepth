@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { lockBillingAccounts, mutateCredits } from './ledger';
-import {db} from '../db/drizzle';
-import {adminAuditLogs} from '../db/schema';
+import {db} from '@core/db/drizzle';
+import {adminAuditLogs} from '@core/db/schema';
 
 export async function adjustCreditBalance(adminUserId:number,userId:number,amount:number,note?:string) {
   if(!Number.isSafeInteger(amount)||amount===0||Math.abs(amount)>100000)return {error:'The credit adjustment must be a nonzero integer from -100000 to 100000.'};

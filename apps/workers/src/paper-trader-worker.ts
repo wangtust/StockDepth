@@ -1,13 +1,13 @@
-import { ensureModelVersion, readModelVersion, loadModelConfigs } from '@/lib/analysis/model-versions';
+import { ensureModelVersion, readModelVersion, loadModelConfigs } from '@core/analysis/model-versions';
 import '../env';
-import { isQuotaExhausted, markModelQuotaUnavailable } from '@/lib/analysis/model-availability';
+import { isQuotaExhausted, markModelQuotaUnavailable } from '@core/analysis/model-availability';
 import { randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
 import { claimPaperRun, assertPaperOwner, ownedPaper, renewPaper, expireSubmittedRuns, paperLeaseMs } from './paper-ownership';
 import { LostOwnershipError } from './analysis-ownership';
-import { readModelConfig } from '@/lib/security/model-key';
+import { readModelConfig } from '@core/security/model-key';
 import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
-import { db } from '@/lib/db/drizzle';
+import { db } from '@core/db/drizzle';
 import {
   analysisJobs,
   analysisReports,
@@ -18,10 +18,10 @@ import {
   paperPortfolios,
   paperPositions,
   paperTradeDecisions,
-} from '@/lib/db/schema';
-import { centsFromDecimal } from '@/lib/paper/amount';
-import { paperMarketContext } from '@/lib/paper/market-context';
-import { executePaperDecision } from '@/lib/paper/execution';
+} from '@core/db/schema';
+import { centsFromDecimal } from '@core/paper/amount';
+import { paperMarketContext } from '@core/paper/market-context';
+import { executePaperDecision } from '@core/paper/execution';
 
 type ClaimedRun = typeof paperAnalysisRuns.$inferSelect & {
   analysisJob: typeof analysisJobs.$inferSelect;

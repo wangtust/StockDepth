@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import useSWR from 'swr';
 import Link from 'next/link';
 import { Copy, Gift, WalletCards } from 'lucide-react';
@@ -11,7 +11,8 @@ import {
   CardHeader,
   CardTitle
 } from '@/components/ui/card';
-import { User } from '@/lib/db/schema';
+import { PageHeader } from '@/components/page-header';
+import { User } from '@core/db/schema';
 import { safeJson } from '@/lib/http/safe-json';
 import { RecentlyDeletedJobs } from '@/components/recently-deleted-jobs';
 
@@ -27,10 +28,13 @@ const fetcher = (url: string) => fetch(url).then(safeJson);
 
 function CreditBalanceSkeleton() {
   return (
-    <Card className="mb-8 h-[140px]">
+    <Card className="h-[190px] animate-pulse">
       <CardHeader>
-        <CardTitle>Credit Balance</CardTitle>
+        <div className="h-4 w-32 rounded bg-slate-100" />
       </CardHeader>
+      <CardContent>
+        <div className="h-10 w-48 rounded bg-slate-100" />
+      </CardContent>
     </Card>
   );
 }
@@ -39,28 +43,30 @@ function CreditBalance() {
   const { data: account } = useSWR<AccountCredits>('/api/account', fetcher);
 
   return (
-    <Card className="mb-8">
+    <Card className="overflow-hidden">
+      <div aria-hidden="true" className="h-1 bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-500" />
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <WalletCards className="h-5 w-5 text-emerald-600" />
+          <span className="flex size-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+            <WalletCards className="h-4 w-4" />
+          </span>
           Credit Balance
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="space-y-4">
-          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-            <div>
-              <p className="text-2xl font-semibold text-slate-950">
-                {account?.analysisCredits ?? 0} credits
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Credits are yours only and are consumed when you start analysis runs.
-              </p>
-            </div>
-            <Button asChild variant="outline" className="rounded-md">
-              <Link href="/pricing">Buy Credits</Link>
-            </Button>
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="min-w-0">
+            <p className="text-3xl font-bold tracking-tight text-slate-950 tabular">
+              {account?.analysisCredits ?? 0}
+              <span className="ml-2 text-base font-medium text-muted-foreground">credits</span>
+            </p>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              Credits are yours only and are consumed when you start analysis runs.
+            </p>
           </div>
+          <Button asChild variant="brand" className="rounded-lg">
+            <Link href="/pricing">Buy Credits</Link>
+          </Button>
         </div>
       </CardContent>
     </Card>
@@ -69,10 +75,13 @@ function CreditBalance() {
 
 function InviteCodeSkeleton() {
   return (
-    <Card className="h-[220px]">
+    <Card className="h-[220px] animate-pulse">
       <CardHeader>
-        <CardTitle>Invite Code</CardTitle>
+        <div className="h-4 w-28 rounded bg-slate-100" />
       </CardHeader>
+      <CardContent>
+        <div className="h-14 rounded-lg bg-slate-100" />
+      </CardContent>
     </Card>
   );
 }
@@ -80,12 +89,12 @@ function InviteCodeSkeleton() {
 function InviteCodeCard() {
   const { data: user } = useSWR<PublicUser>('/api/user', fetcher);
   const [copied, setCopied] = useState(false);
+  const [inviteUrl, setInviteUrl] = useState('');
   const inviteCode = user?.inviteCode || '';
-  const inviteUrl = useMemo(() => {
-    if (!inviteCode || typeof window === 'undefined') {
-      return '';
-    }
-    return `${window.location.origin}/sign-up?inviteCode=${inviteCode}`;
+  // Build the share URL only after mount so server and client agree on the
+  // first paint; the link appears in the same position once available.
+  useEffect(() => {
+    setInviteUrl(inviteCode ? `${window.location.origin}/sign-up?inviteCode=${inviteCode}` : '');
   }, [inviteCode]);
 
   async function copyInviteCode() {
@@ -103,7 +112,9 @@ function InviteCodeCard() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Gift className="h-5 w-5 text-orange-600" />
+          <span className="flex size-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+            <Gift className="h-4 w-4" />
+          </span>
           Invite Code
         </CardTitle>
       </CardHeader>
@@ -111,12 +122,12 @@ function InviteCodeCard() {
         <div className="space-y-5">
           <div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="flex min-h-14 flex-1 items-center rounded-md border border-slate-200 bg-slate-50 px-4 font-mono text-3xl font-semibold tracking-[0.24em] text-slate-950">
+              <div className="flex min-h-14 flex-1 items-center rounded-lg border border-slate-200 bg-slate-50 px-4 font-mono text-2xl font-semibold tracking-[0.24em] text-slate-950 tabular">
                 {inviteCode || '------'}
               </div>
               <Button
                 type="button"
-                className="rounded-md"
+                className="rounded-lg"
                 variant="outline"
                 disabled={!inviteCode}
                 onClick={copyInviteCode}
@@ -132,7 +143,7 @@ function InviteCodeCard() {
           </div>
 
           {inviteUrl && (
-            <div className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
+            <div className="truncate rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
               {inviteUrl}
             </div>
           )}
@@ -145,16 +156,21 @@ function InviteCodeCard() {
 export default function AccountPage() {
   return (
     <section className="flex-1 p-4 lg:p-8">
-      <h1 className="mb-6 text-lg font-medium text-slate-950 lg:text-2xl">
-        Account
-      </h1>
-      <Suspense fallback={<CreditBalanceSkeleton />}>
-        <CreditBalance />
-      </Suspense>
-      <Suspense fallback={<InviteCodeSkeleton />}>
-        <InviteCodeCard />
-      </Suspense>
-      <RecentlyDeletedJobs />
+      <div className="mx-auto max-w-5xl space-y-6">
+        <PageHeader
+          title="Account"
+          description="Your credit balance, invite code, and recently deleted jobs."
+        />
+        <div className="grid items-start gap-6 xl:grid-cols-2">
+          <Suspense fallback={<CreditBalanceSkeleton />}>
+            <CreditBalance />
+          </Suspense>
+          <Suspense fallback={<InviteCodeSkeleton />}>
+            <InviteCodeCard />
+          </Suspense>
+        </div>
+        <RecentlyDeletedJobs />
+      </div>
     </section>
   );
 }

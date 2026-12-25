@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
-import { db } from '@/lib/db/drizzle';
-import { analysisWorkerSettings } from '@/lib/db/schema';
+import { db } from '../db/drizzle';
+import { analysisWorkerSettings } from '../db/schema';
 
 export const ANALYSIS_WORKER_SETTINGS_KEY = 'analysis_worker';
 

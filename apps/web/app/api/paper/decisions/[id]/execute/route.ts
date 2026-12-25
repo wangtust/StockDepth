@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUser } from '@/lib/db/queries';
-import { executePaperDecisionForUser } from '@/lib/paper/execution';
-import { PaperTradeError } from '@/lib/paper/trading';
+import { executePaperDecisionForUser } from '@core/paper/execution';
+import { PaperTradeError } from '@core/paper/trading';
 
 export async function POST(
   _request: NextRequest,

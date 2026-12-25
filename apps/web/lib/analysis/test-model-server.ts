@@ -1,5 +1,5 @@
 import 'server-only';
-import { decryptModelKey } from '@/lib/security/model-key';
+import { decryptModelKey } from '@core/security/model-key';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 

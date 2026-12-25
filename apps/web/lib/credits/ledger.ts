@@ -1,6 +1,6 @@
 import { and, eq, inArray, or } from 'drizzle-orm';
-import { db } from '@/lib/db/drizzle';
-import { billingAccounts, creditTransactions } from '@/lib/db/schema';
+import { db } from '@core/db/drizzle';
+import { billingAccounts, creditTransactions } from '@core/db/schema';
 
 export type BillingTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 

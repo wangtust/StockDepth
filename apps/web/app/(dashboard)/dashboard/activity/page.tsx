@@ -1,4 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { PageHeader } from '@/components/page-header';
 import {
   Settings,
   LogOut,
@@ -12,7 +13,7 @@ import {
   Gift,
   type LucideIcon,
 } from 'lucide-react';
-import { ActivityType } from '@/lib/db/schema';
+import { ActivityType } from '@core/db/schema';
 import { getActivityLogs } from '@/lib/db/queries';
 
 const iconMap: Record<ActivityType, LucideIcon> = {
@@ -77,54 +78,63 @@ export default async function ActivityPage() {
 
   return (
     <section className="flex-1 p-4 lg:p-8">
-      <h1 className="text-lg lg:text-2xl font-medium text-gray-900 mb-6">
-        Activity Log
-      </h1>
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Activity</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {logs.length > 0 ? (
-            <ul className="space-y-4">
-              {logs.map((log) => {
-                const Icon = iconMap[log.action as ActivityType] || Settings;
-                const formattedAction = formatAction(
-                  log.action as ActivityType
-                );
+      <div className="mx-auto max-w-3xl">
+        <PageHeader
+          title="Activity Log"
+          description="A record of security-relevant events on your account."
+          className="mb-6"
+        />
+        <Card>
+          <CardHeader>
+            <CardTitle>Recent Activity</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {logs.length > 0 ? (
+              <ul className="space-y-1">
+                {logs.map((log) => {
+                  const Icon = iconMap[log.action as ActivityType] || Settings;
+                  const formattedAction = formatAction(
+                    log.action as ActivityType
+                  );
 
-                return (
-                  <li key={log.id} className="flex items-center space-x-4">
-                    <div className="bg-orange-100 rounded-full p-2">
-                      <Icon className="w-5 h-5 text-orange-600" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-gray-900">
-                        {formattedAction}
-                        {log.ipAddress && ` from IP ${log.ipAddress}`}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        {getRelativeTime(new Date(log.timestamp))}
-                      </p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <div className="flex flex-col items-center justify-center text-center py-12">
-              <AlertCircle className="h-12 w-12 text-orange-500 mb-4" />
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                No activity yet
-              </h3>
-              <p className="text-sm text-gray-500 max-w-sm">
-                When you perform actions like signing in or updating your
-                account, they'll appear here.
-              </p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                  return (
+                    <li
+                      key={log.id}
+                      className="flex items-center gap-4 rounded-lg px-2 py-3 transition-colors hover:bg-slate-50"
+                    >
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
+                        <Icon className="size-[18px]" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-slate-950">
+                          {formattedAction}
+                          {log.ipAddress && ` from IP ${log.ipAddress}`}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {getRelativeTime(new Date(log.timestamp))}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="flex flex-col items-center justify-center py-14 text-center">
+                <span className="flex size-14 items-center justify-center rounded-full bg-slate-50 ring-1 ring-slate-100">
+                  <AlertCircle className="size-6 text-slate-400" />
+                </span>
+                <h3 className="mt-5 text-base font-semibold text-slate-950">
+                  No activity yet
+                </h3>
+                <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+                  When you perform actions like signing in or updating your
+                  account, they'll appear here.
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </section>
   );
 }

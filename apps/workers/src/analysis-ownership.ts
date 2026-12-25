@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
-import { db } from '@/lib/db/drizzle';
-import { analysisJobs } from '@/lib/db/schema';
+import { db } from '@core/db/drizzle';
+import { analysisJobs } from '@core/db/schema';
 
 export type AnalysisJob = typeof analysisJobs.$inferSelect;
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];

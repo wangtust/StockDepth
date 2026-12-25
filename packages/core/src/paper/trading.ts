@@ -1,10 +1,10 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { safeCents, centsFromDecimal } from './amount';
-import { db } from '@/lib/db/drizzle';
-import { users, paperPortfolios, paperPositions, paperTrades, paperTradeRequests } from '@/lib/db/schema';
+import { db } from '../db/drizzle';
+import { users, paperPortfolios, paperPositions, paperTrades, paperTradeRequests } from '../db/schema';
 import { ensureInstrument } from '../market/catalogue';
-import { normalizeTicker } from '@/lib/market/tickers';
+import { normalizeTicker } from '../market/tickers';
 
 export class PaperTradeError extends Error {
   constructor(message: string, public readonly status = 400) { super(message); }

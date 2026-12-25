@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/page-header';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
 import { getAnalysisPricingRows } from '@/lib/analysis/pricing-server';
 import { updateAnalysisPricing } from '@/app/admin/actions';
@@ -27,20 +28,18 @@ export default async function AdminPricingPage({ searchParams }: PageProps) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-950">Pricing</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Set how many analysis credits each depth consumes.
-        </p>
-      </div>
+      <PageHeader
+        title="Pricing"
+        description="Set how many analysis credits each depth consumes."
+      />
 
       {saved === '1' && (
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
           Pricing saved successfully.
         </div>
       )}
 
-      <Card className="rounded-md">
+      <Card>
         <CardHeader>
           <CardTitle>Analysis Depth Pricing</CardTitle>
         </CardHeader>
@@ -56,9 +55,9 @@ export default async function AdminPricingPage({ searchParams }: PageProps) {
                 return (
                   <div
                     key={item.depth}
-                    className="rounded-md border border-slate-200 bg-white p-4"
+                    className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 transition-colors hover:border-slate-300 hover:bg-white"
                   >
-                    <div className="text-base font-semibold text-slate-950">
+                    <div className="text-base font-semibold tracking-tight text-slate-950">
                       {row?.label}
                     </div>
                     <p className="mt-1 min-h-10 text-sm text-slate-500">
@@ -78,10 +77,10 @@ export default async function AdminPricingPage({ searchParams }: PageProps) {
                       max={1000}
                       step={1}
                       defaultValue={row?.creditCost ?? item.depth}
-                      className="mt-2"
+                      className="mt-2 h-10"
                       required
                     />
-                    <div className="mt-2 text-xs text-slate-400">
+                    <div className="mt-2 text-xs text-slate-400 tabular">
                       Updated {formatAdminDateTime(row?.updatedAt)}
                     </div>
                   </div>
@@ -90,7 +89,7 @@ export default async function AdminPricingPage({ searchParams }: PageProps) {
             </div>
 
             <div className="flex justify-end">
-              <Button type="submit">Save Pricing</Button>
+              <Button type="submit" variant="brand" className="rounded-lg">Save Pricing</Button>
             </div>
           </form>
         </CardContent>

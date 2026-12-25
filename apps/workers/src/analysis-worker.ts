@@ -1,20 +1,20 @@
-import { readModelVersion } from '@/lib/analysis/model-versions';
+import { readModelVersion } from '@core/analysis/model-versions';
 import '../env';
 import { retryRecentFailedAnalysisJobs } from './analysis-retry';
-import { extractDecision } from '@/lib/analysis/decision-extraction';
-import { resumeAnalysisJob } from '@/lib/analysis/resume-job';
-import { recordQuotaFailures, unavailableJobModels } from '@/lib/analysis/model-availability';
-import { decryptModelKey } from '@/lib/security/model-key';
-import { isAnalysisRunner } from '@/lib/analysis/runner-process';
+import { extractDecision } from '@core/analysis/decision-extraction';
+import { resumeAnalysisJob } from '@core/analysis/resume-job';
+import { recordQuotaFailures, unavailableJobModels } from '@core/analysis/model-availability';
+import { decryptModelKey } from '@core/security/model-key';
+import { isAnalysisRunner } from '@core/analysis/runner-process';
 import { basename } from 'node:path';
 import { RunPoller, reportValues, reportMatches } from './analysis-polling';
 import { ResourceMonitor } from './resources';
 import { claimAnalysis, ownedAnalysis, assertAnalysisOwner, renewAnalysis, LostOwnershipError, analysisLeaseMs } from './analysis-ownership';
 import { fetchWithBackoff } from './request';
 import { eq, sql, desc } from 'drizzle-orm';
-import { getAnalysisConcurrencySettings } from '@/lib/analysis/concurrency-settings';
-import { db } from '@/lib/db/drizzle';
-import { analysisJobs, analysisReports, analysisDecisions, analysisModelCalls, llmModelConfigs, analysisJobResumptions } from '@/lib/db/schema';
+import { getAnalysisConcurrencySettings } from '@core/analysis/concurrency-settings';
+import { db } from '@core/db/drizzle';
+import { analysisJobs, analysisReports, analysisDecisions, analysisModelCalls, llmModelConfigs, analysisJobResumptions } from '@core/db/schema';
 
 type ClaimedJob = typeof analysisJobs.$inferSelect;
 

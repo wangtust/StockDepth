@@ -2,9 +2,11 @@ import { desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/page-header';
+import { Search } from 'lucide-react';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
-import { db } from '@/lib/db/drizzle';
-import { analysisJobs, billingAccounts, users } from '@/lib/db/schema';
+import { db } from '@core/db/drizzle';
+import { analysisJobs, billingAccounts, users } from '@core/db/schema';
 import { adjustUserCredits } from '@/app/admin/actions';
 import { StatusBadge } from '@/app/admin/_components/admin-ui';
 
@@ -55,49 +57,49 @@ export default async function AdminAccountsPage({ searchParams }: PageProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-950">Accounts</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Review users and adjust personal analysis credits.
-          </p>
-        </div>
+      <PageHeader
+        title="Accounts"
+        description="Review users and adjust personal analysis credits."
+      >
         <form className="flex gap-2" action="/admin/accounts">
-          <Input name="q" placeholder="Search accounts" defaultValue={query} />
-          <Button type="submit" variant="outline">
+          <div className="relative">
+            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+            <Input name="q" placeholder="Search accounts" defaultValue={query} className="w-56 pl-9" />
+          </div>
+          <Button type="submit" variant="outline" className="rounded-lg">
             Search
           </Button>
         </form>
-      </div>
+      </PageHeader>
 
-      <Card className="rounded-md">
+      <Card>
         <CardHeader>
           <CardTitle>Account Directory</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[980px] text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+              <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
-                  <th className="py-3 pr-4">Account</th>
-                  <th className="py-3 pr-4">Credits</th>
-                  <th className="py-3 pr-4">Plan</th>
-                  <th className="py-3 pr-4">Invite Code</th>
-                  <th className="py-3 pr-4">Jobs</th>
-                  <th className="py-3 pr-4">Adjust Credits</th>
+                  <th className="py-3 pr-4 font-medium">Account</th>
+                  <th className="py-3 pr-4 font-medium">Credits</th>
+                  <th className="py-3 pr-4 font-medium">Plan</th>
+                  <th className="py-3 pr-4 font-medium">Invite Code</th>
+                  <th className="py-3 pr-4 font-medium">Jobs</th>
+                  <th className="py-3 pr-4 font-medium">Adjust Credits</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rows.map((account) => (
-                  <tr key={account.id}>
+                  <tr key={account.id} className="transition-colors hover:bg-slate-50/70">
                     <td className="py-3 pr-4">
                       <div className="font-medium text-slate-950">
                         {account.name || 'Unnamed'}
                       </div>
                       <div className="text-slate-600">{account.email}</div>
-                      <div className="text-xs text-slate-400">#{account.id}</div>
+                      <div className="text-xs text-slate-400 tabular">#{account.id}</div>
                     </td>
-                    <td className="py-3 pr-4 text-lg font-semibold text-slate-950">
+                    <td className="py-3 pr-4 text-lg font-semibold text-slate-950 tabular">
                       {account.analysisCredits}
                     </td>
                     <td className="py-3 pr-4">
@@ -109,7 +111,7 @@ export default async function AdminAccountsPage({ searchParams }: PageProps) {
                     <td className="py-3 pr-4 font-mono text-sm tracking-[0.2em] text-slate-700">
                       {account.inviteCode || '------'}
                     </td>
-                    <td className="py-3 pr-4">{account.jobCount}</td>
+                    <td className="py-3 pr-4 tabular">{account.jobCount}</td>
                     <td className="py-3 pr-4">
                       <form action={adjustUserCreditsAction} className="flex items-center gap-2">
                         <input type="hidden" name="userId" value={account.id} />
@@ -125,7 +127,7 @@ export default async function AdminAccountsPage({ searchParams }: PageProps) {
                           className="w-48"
                           placeholder="Note"
                         />
-                        <Button type="submit" size="sm" variant="outline">
+                        <Button type="submit" size="sm" variant="outline" className="rounded-lg">
                           Apply
                         </Button>
                       </form>

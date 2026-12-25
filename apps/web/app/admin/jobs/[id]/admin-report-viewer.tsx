@@ -115,12 +115,13 @@ export function AdminReportViewer({
         aria-modal={isFullscreen || undefined}
         aria-label={isFullscreen ? "Report viewer" : undefined}
         className={cn(
-          'min-w-0 gap-0 overflow-hidden rounded-lg border-slate-200 bg-white py-0 shadow-sm transition-all duration-300 ease-out',
-          isFullscreen &&
-            'fixed inset-3 z-50 rounded-xl border-slate-300 shadow-2xl sm:inset-5 lg:inset-6'
+          'min-w-0 gap-0 overflow-hidden py-0 transition-all duration-300 ease-out',
+          isFullscreen
+            ? 'fixed inset-3 z-50 rounded-2xl border-slate-300 shadow-2xl sm:inset-5 lg:inset-6'
+            : 'bg-white shadow-soft'
         )}
       >
-        <CardHeader className="gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-6">
+        <CardHeader className="gap-4 border-b border-slate-100 bg-slate-50/50 px-5 py-4 sm:px-6">
           <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
             <div className="min-w-0">
               <CardTitle className="text-base text-slate-950">
@@ -141,7 +142,7 @@ export function AdminReportViewer({
               <button
                 ref={toggleRef}
                 aria-label={isFullscreen ? 'Exit report fullscreen' : 'Enter report fullscreen'}
-                className="flex size-9 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm transition hover:bg-emerald-100 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                className="flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50"
                 onClick={() => setIsFullscreen(!isFullscreen)}
                 title={isFullscreen ? 'Exit report fullscreen' : 'Enter report fullscreen'}
                 type="button"
@@ -156,7 +157,7 @@ export function AdminReportViewer({
           </div>
 
           {!isFullscreen && (
-            <div className="grid gap-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 md:grid-cols-2 xl:grid-cols-5">
+            <div className="grid gap-2.5 rounded-lg border border-slate-200 bg-white p-3.5 text-xs text-slate-600 md:grid-cols-2 xl:grid-cols-5">
               {facts.map(([label, value]) => (
                 <div key={label} className="min-w-0">
                   <div className="font-medium uppercase tracking-wide text-slate-400">
@@ -179,7 +180,10 @@ export function AdminReportViewer({
                   type="button"
                   size="sm"
                   variant={selectedReport?.id === report.id ? 'default' : 'outline'}
-                  className="max-w-[260px] shrink-0 overflow-hidden text-ellipsis rounded-md"
+                  className={cn(
+                    'max-w-[260px] shrink-0 overflow-hidden text-ellipsis rounded-lg',
+                    selectedReport?.id === report.id && 'bg-slate-950 hover:bg-slate-800'
+                  )}
                   onClick={() => setSelection({ jobId, key: report.reportKey })}
                 >
                   {report.reportKey === 'progress' ? 'Interactions' : report.title}
@@ -195,7 +199,7 @@ export function AdminReportViewer({
               ref={articleRef}
               key={`${jobId}-${selectedReport.id}`}
               className={cn(
-                'overflow-auto bg-white px-5 py-6 sm:px-8 lg:px-12 xl:px-16',
+                'scrollbar-slim overflow-auto bg-white px-5 py-6 sm:px-8 lg:px-12 xl:px-16',
                 isFullscreen
                   ? 'h-full min-h-0'
                   : 'min-h-[620px] lg:h-[calc(100dvh-340px)] lg:min-h-[680px]'
@@ -208,9 +212,14 @@ export function AdminReportViewer({
             </article>
           ) : (
             <div className="flex min-h-[560px] items-center justify-center bg-white px-6 text-center">
-              <p className="max-w-sm text-sm text-slate-500">
-                This job has not saved any report content yet.
-              </p>
+              <div className="max-w-sm">
+                <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-slate-50 ring-1 ring-slate-100">
+                  <Maximize2 className="size-5 text-slate-400" />
+                </span>
+                <p className="mt-4 text-sm text-slate-500">
+                  This job has not saved any report content yet.
+                </p>
+              </div>
             </div>
           )}
         </CardContent>

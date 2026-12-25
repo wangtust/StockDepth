@@ -6,7 +6,7 @@ The interface is in English. New analysis reports default to English; users can 
 
 ## Screenshots
 
-Captured from the running application. The analysis and portfolio screenshots show a signed-in account before creating jobs or a portfolio.
+Captured from the running application. The analysis screenshot shows a signed-in account with a sample analysis queue; the portfolio screenshot shows a fresh workspace before creating a portfolio.
 
 ### Research workspace
 

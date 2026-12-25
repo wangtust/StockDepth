@@ -6,9 +6,35 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { CircleIcon, Loader2 } from 'lucide-react';
+import { BrandWordmark } from '@/components/brand';
+import {
+  ArrowRight,
+  CandlestickChart,
+  FileText,
+  Loader2,
+  ShieldCheck,
+  Sparkles
+} from 'lucide-react';
 import { signIn, signUp } from './actions';
 import { ActionState } from '@/lib/auth/middleware';
+
+const highlights = [
+  {
+    icon: CandlestickChart,
+    title: 'Market, news, and risk agents',
+    body: 'Separate research roles debate before a single memo is written.'
+  },
+  {
+    icon: FileText,
+    title: 'Decision-grade reports',
+    body: 'Structured sections you can review, save, and share with your desk.'
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Paper trading with guardrails',
+    body: 'Simulated portfolios validate quotes before any decision executes.'
+  }
+];
 
 export function Login({ mode = 'signin' }: { mode?: 'signin' | 'signup' }) {
   const [sendingCode, setSendingCode] = useState(false);
@@ -52,160 +78,218 @@ export function Login({ mode = 'signin' }: { mode?: 'signin' | 'signup' }) {
   }`;
 
   return (
-    <div className="min-h-[100dvh] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 bg-gray-50">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="flex justify-center">
-          <CircleIcon className="h-12 w-12 text-orange-500" />
+    <div className="flex min-h-[100dvh]">
+      {/* Brand panel */}
+      <aside className="relative hidden w-[46%] max-w-[640px] flex-col justify-between overflow-hidden bg-slate-950 p-10 text-white lg:flex xl:p-14">
+        <div aria-hidden="true" className="absolute inset-0 bg-grid" />
+        <div aria-hidden="true" className="absolute inset-0 bg-glow" />
+        <div
+          aria-hidden="true"
+          className="absolute -top-32 -right-32 size-96 rounded-full bg-emerald-500/10 blur-3xl"
+        />
+
+        <div className="relative">
+          <BrandWordmark tone="dark" />
         </div>
-        <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-          {mode === 'signin'
-            ? 'Sign in to your account'
-            : 'Create your account'}
-        </h2>
-      </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <form className="space-y-6" action={formAction}>
-          <input type="hidden" name="redirect" value={redirect || ''} />
-          <input type="hidden" name="priceId" value={priceId || ''} />
-          <input type="hidden" name="credits" value={credits || ''} />
-          <input type="hidden" name="packId" value={packId || ''} />
-          <div>
-            <Label
-              htmlFor="email"
-              className="block text-sm font-medium text-gray-700"
-            >
-              Email
-            </Label>
-            <div className="mt-1">
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                defaultValue={state.email}
-                required
-                maxLength={255}
-                className="appearance-none rounded-full relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-orange-500 focus:border-orange-500 focus:z-10 sm:text-sm"
-                placeholder="Enter your email"
-              />
-            </div>
+        <div className="relative">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-3 py-1.5 text-sm text-emerald-100">
+            <Sparkles className="h-4 w-4" />
+            Multi-agent equity research workspace
+          </div>
+          <h2 className="max-w-md text-3xl font-semibold tracking-tight text-white xl:text-4xl">
+            Research that argues both sides before it decides.
+          </h2>
+          <ul className="mt-10 space-y-6">
+            {highlights.map((item) => (
+              <li key={item.title} className="flex gap-4">
+                <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-emerald-300">
+                  <item.icon className="h-5 w-5" />
+                </span>
+                <span>
+                  <span className="block text-sm font-semibold text-white">
+                    {item.title}
+                  </span>
+                  <span className="mt-1 block max-w-sm text-sm leading-6 text-slate-400">
+                    {item.body}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <p className="relative text-xs leading-5 text-slate-500">
+          StockDepth is for research and paper trading. Analysis results are not
+          investment advice.
+        </p>
+      </aside>
+
+      {/* Form panel */}
+      <main className="flex flex-1 items-center justify-center bg-slate-50 px-4 py-12 sm:px-6 lg:px-8">
+        <div className="w-full max-w-md">
+          <div className="lg:hidden">
+            <BrandWordmark />
           </div>
 
-          <div>
-            <Label
-              htmlFor="password"
-              className="block text-sm font-medium text-gray-700"
-            >
-              Password
-            </Label>
-            <div className="mt-1">
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete={
-                  mode === 'signin' ? 'current-password' : 'new-password'
-                }
-                defaultValue={state.password}
-                required
-                minLength={8}
-                maxLength={100}
-                className="appearance-none rounded-full relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-orange-500 focus:border-orange-500 focus:z-10 sm:text-sm"
-                placeholder="Enter your password"
-              />
-            </div>
-          </div>
+          <div className="mt-8 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-raised sm:mt-0 sm:p-8">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
+              {mode === 'signin' ? 'Welcome back' : 'Create your account'}
+            </h1>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              {mode === 'signin'
+                ? 'Sign in to your research workspace to manage analyses, portfolios, and reports.'
+                : 'Verify your email to start running multi-agent analyses on the workspace.'}
+            </p>
 
-          {mode === 'signup' && <div className="space-y-2">
-            <Label htmlFor="verificationCode">Email verification code</Label>
-            <div className="flex gap-2">
-              <Input id="verificationCode" name="verificationCode" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required placeholder="6-digit code" />
-              <Button type="button" variant="outline" onClick={sendCode} disabled={sendingCode || cooldown > 0}>
-                {sendingCode ? 'Sending…' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Send code'}
-              </Button>
-            </div>
-            <p className="text-sm text-gray-600">Verify your email before registering. Code valid for 10 minutes.</p>
-            {codeMessage && <p role="status" className="text-sm">{codeMessage}</p>}
-          </div>}
-
-          {mode === 'signup' && (
-            <div>
-              <Label
-                htmlFor="inviteCode"
-                className="block text-sm font-medium text-gray-700"
-              >
-                Invite Code
-              </Label>
-              <div className="mt-1">
+            <form className="mt-8 space-y-5" action={formAction}>
+              <input type="hidden" name="redirect" value={redirect || ''} />
+              <input type="hidden" name="priceId" value={priceId || ''} />
+              <input type="hidden" name="credits" value={credits || ''} />
+              <input type="hidden" name="packId" value={packId || ''} />
+              <div>
+                <Label
+                  htmlFor="email"
+                  className="mb-2 block text-sm font-medium text-slate-700"
+                >
+                  Email
+                </Label>
                 <Input
-                  id="inviteCode"
-                  name="inviteCode"
-                  type="text"
-                  autoComplete="off"
-                  defaultValue={inviteCode}
-                  maxLength={6}
-                  className="appearance-none rounded-full relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 uppercase focus:outline-none focus:ring-orange-500 focus:border-orange-500 focus:z-10 sm:text-sm"
-                  placeholder="Optional"
-                  onChange={(event) => {
-                    event.currentTarget.value =
-                      event.currentTarget.value.toUpperCase();
-                  }}
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  defaultValue={state.email}
+                  required
+                  maxLength={255}
+                  className="h-10 rounded-lg"
+                  placeholder="you@fund.com"
                 />
               </div>
-            </div>
-          )}
 
-          {state?.error && (
-            <div className="text-red-500 text-sm">{state.error}</div>
-          )}
+              <div>
+                <Label
+                  htmlFor="password"
+                  className="mb-2 block text-sm font-medium text-slate-700"
+                >
+                  Password
+                </Label>
+                <Input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autoComplete={
+                    mode === 'signin' ? 'current-password' : 'new-password'
+                  }
+                  defaultValue={state.password}
+                  required
+                  minLength={8}
+                  maxLength={100}
+                  className="h-10 rounded-lg"
+                  placeholder="Enter your password"
+                />
+              </div>
 
-          <div>
-            <Button
-              type="submit"
-              className="w-full flex justify-center items-center py-2 px-4 border border-transparent rounded-full shadow-sm text-sm font-medium text-white bg-orange-600 hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500"
-              disabled={pending}
-            >
-              {pending ? (
-                <>
-                  <Loader2 className="animate-spin mr-2 h-4 w-4" />
-                  Loading...
-                </>
-              ) : mode === 'signin' ? (
-                'Sign in'
-              ) : (
-                'Sign up'
+              {mode === 'signup' && <div className="space-y-2">
+                <Label htmlFor="verificationCode" className="block text-sm font-medium text-slate-700">Email verification code</Label>
+                <div className="flex gap-2">
+                  <Input id="verificationCode" name="verificationCode" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required placeholder="6-digit code" className="h-10 rounded-lg" />
+                  <Button type="button" variant="outline" className="h-10 shrink-0 rounded-lg" onClick={sendCode} disabled={sendingCode || cooldown > 0}>
+                    {sendingCode ? 'Sending…' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Send code'}
+                  </Button>
+                </div>
+                <p className="text-sm text-muted-foreground">Verify your email before registering. Code valid for 10 minutes.</p>
+                {codeMessage && <p role="status" className="text-sm">{codeMessage}</p>}
+              </div>}
+
+              {mode === 'signup' && (
+                <div>
+                  <Label
+                    htmlFor="inviteCode"
+                    className="mb-2 block text-sm font-medium text-slate-700"
+                  >
+                    Invite Code
+                  </Label>
+                  <Input
+                    id="inviteCode"
+                    name="inviteCode"
+                    type="text"
+                    autoComplete="off"
+                    defaultValue={inviteCode}
+                    maxLength={6}
+                    className="h-10 rounded-lg uppercase"
+                    placeholder="Optional"
+                    onChange={(event) => {
+                      event.currentTarget.value =
+                        event.currentTarget.value.toUpperCase();
+                    }}
+                  />
+                </div>
               )}
-            </Button>
-          </div>
-        </form>
 
-        <div className="mt-6">
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-gray-300" />
-            </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-2 bg-gray-50 text-gray-500">
-                {mode === 'signin'
-                  ? 'New to our platform?'
-                  : 'Already have an account?'}
-              </span>
+              {state?.error && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700" role="alert">
+                  {state.error}
+                </div>
+              )}
+
+              <div>
+                <Button
+                  type="submit"
+                  variant="brand"
+                  className="h-10 w-full rounded-lg text-sm font-semibold"
+                  disabled={pending}
+                >
+                  {pending ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Loading...
+                    </>
+                  ) : mode === 'signin' ? (
+                    <>
+                      Sign in
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  ) : (
+                    'Sign up'
+                  )}
+                </Button>
+              </div>
+            </form>
+
+            <div className="mt-8">
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-slate-200" />
+                </div>
+                <div className="relative flex justify-center text-sm">
+                  <span className="bg-white px-3 text-muted-foreground">
+                    {mode === 'signin'
+                      ? 'New to StockDepth?'
+                      : 'Already have an account?'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-6">
+                <Link
+                  href={switchHref}
+                  className="flex w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-950 focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
+                >
+                  {mode === 'signin'
+                    ? 'Create an account'
+                    : 'Sign in to existing account'}
+                </Link>
+              </div>
             </div>
           </div>
 
-          <div className="mt-6">
-            <Link
-              href={switchHref}
-              className="w-full flex justify-center py-2 px-4 border border-gray-300 rounded-full shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500"
-            >
-              {mode === 'signin'
-                ? 'Create an account'
-                : 'Sign in to existing account'}
-            </Link>
-          </div>
+          <p className="mt-6 text-center text-xs leading-5 text-slate-400 lg:hidden">
+            StockDepth is for research and paper trading. Analysis results are
+            not investment advice.
+          </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

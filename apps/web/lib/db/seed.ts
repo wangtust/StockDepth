@@ -1,8 +1,8 @@
 import { recordInitialCreditGrant } from '../credits/initial-grant';
 import { eq } from 'drizzle-orm';
 import { isStripeConfigured, stripe } from '../payments/stripe';
-import { db } from './drizzle';
-import { users } from './schema';
+import { db } from '@core/db/drizzle';
+import { users } from '@core/db/schema';
 import { hashPassword } from '@/lib/auth/session';
 
 async function createStripeProducts() {

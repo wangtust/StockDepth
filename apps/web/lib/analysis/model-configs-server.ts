@@ -1,9 +1,9 @@
 import 'server-only';
-import { readModelConfig, maskedModelKey } from '@/lib/security/model-key';
+import { readModelConfig, maskedModelKey } from '@core/security/model-key';
 import { and, eq, isNull } from 'drizzle-orm';
-import { db } from '@/lib/db/drizzle';
-import { llmModelConfigs } from '@/lib/db/schema';
-import { loadModelConfigs } from './model-versions';
+import { db } from '@core/db/drizzle';
+import { llmModelConfigs } from '@core/db/schema';
+import { loadModelConfigs } from '@core/analysis/model-versions';
 const available=()=>and(eq(llmModelConfigs.isActive,true),isNull(llmModelConfigs.retiredAt),isNull(llmModelConfigs.unavailableReason));
 export async function getActiveModelConfigs() {
   const configs=await loadModelConfigs(db,available());

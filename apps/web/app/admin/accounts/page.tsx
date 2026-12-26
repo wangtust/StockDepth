@@ -6,7 +6,6 @@ import { Search } from 'lucide-react';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
 import { backendJson } from '@/lib/backend/server-api';
 import { adjustUserCredits } from '@/app/admin/actions';
-import { StatusBadge } from '@/app/admin/_components/admin-ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,8 +25,7 @@ export default async function AdminAccountsPage({ searchParams }: PageProps) {
 
   type AccountRow = {
     id: number; name: string | null; email: string; inviteCode: string | null;
-    analysisCredits: number | null; planName: string | null; subscriptionStatus: string | null;
-    createdAt: string; jobCount: number;
+    analysisCredits: number; createdAt: string; jobCount: number;
   };
   const data = await backendJson<{ rows: AccountRow[] }>(`/api/admin/accounts?q=${encodeURIComponent(query)}`);
   const rows = data?.rows ?? [];
@@ -60,7 +58,7 @@ export default async function AdminAccountsPage({ searchParams }: PageProps) {
                 <tr>
                   <th className="py-3 pr-4 font-medium">Account</th>
                   <th className="py-3 pr-4 font-medium">Credits</th>
-                  <th className="py-3 pr-4 font-medium">Plan</th>
+                  <th className="py-3 pr-4 font-medium">Joined</th>
                   <th className="py-3 pr-4 font-medium">Invite Code</th>
                   <th className="py-3 pr-4 font-medium">Jobs</th>
                   <th className="py-3 pr-4 font-medium">Adjust Credits</th>
@@ -79,11 +77,8 @@ export default async function AdminAccountsPage({ searchParams }: PageProps) {
                     <td className="py-3 pr-4 text-lg font-semibold text-slate-950 tabular">
                       {account.analysisCredits}
                     </td>
-                    <td className="py-3 pr-4">
-                      <div>{account.planName || 'Free'}</div>
-                      <div className="mt-1">
-                        <StatusBadge status={account.subscriptionStatus || 'inactive'} />
-                      </div>
+                    <td className="py-3 pr-4 text-slate-600 tabular">
+                      {new Date(account.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
                     </td>
                     <td className="py-3 pr-4 font-mono text-sm tracking-[0.2em] text-slate-700">
                       {account.inviteCode || '------'}

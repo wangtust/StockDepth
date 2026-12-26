@@ -153,7 +153,7 @@ export default function HomePage() {
                 variant="brand"
                 className="h-12 rounded-xl px-6 text-base font-semibold shadow-lg shadow-emerald-500/20"
               >
-                <Link href="/dashboard/analysis">
+                <Link href="/dashboard/analysis" prefetch={false}>
                   Start analysis
                   <ArrowRight className="h-5 w-5" />
                 </Link>
@@ -281,9 +281,10 @@ export default function HomePage() {
             </p>
             <Link
               href="/dashboard/stocks"
+              prefetch={false}
               className="text-sm font-medium text-emerald-700 hover:text-emerald-800"
             >
-              Browse markets →
+              Browse markets
             </Link>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

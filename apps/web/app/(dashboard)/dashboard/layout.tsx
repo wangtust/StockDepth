@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { NavigationLink } from '@/components/navigation-link';
 import { usePathname } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { BrandMark } from '@/components/brand';
 import { cn } from '@/lib/utils';
 import {
   Activity,
@@ -66,13 +65,10 @@ export default function DashboardLayout({
   return (
     <div className="flex min-h-[calc(100dvh-65px)] w-full flex-col bg-slate-50">
       {/* Mobile header */}
-      <div className="flex h-14 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:hidden">
-        <div className="flex items-center gap-2.5">
-          <BrandMark className="size-7" glyphClassName="size-3.5" />
-          <span className="text-sm font-semibold tracking-tight text-slate-900">
-            Workspace
-          </span>
-        </div>
+      <div className="flex h-12 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:hidden">
+        <span className="text-sm font-semibold tracking-tight text-slate-900">
+          Workspace
+        </span>
         <Button
           aria-expanded={isSidebarOpen}
           aria-controls="dashboard-sidebar"
@@ -106,23 +102,20 @@ export default function DashboardLayout({
           )}
         >
           <div className="flex h-full flex-col border-r border-slate-200 bg-white shadow-xl lg:shadow-none">
-            {/* Brand */}
+            {/* Section header (brand lives in the global top bar; keep this row text-only) */}
             <div
               className={cn(
-                'flex h-14 shrink-0 items-center border-b border-slate-100 px-3',
+                'flex h-12 shrink-0 items-center border-b border-slate-100 px-4',
                 isSidebarCollapsed ? 'lg:justify-center lg:px-2' : 'justify-between'
               )}
             >
-              <span className="flex min-w-0 items-center gap-2.5">
-                <BrandMark className="size-8" glyphClassName="size-4" />
-                <span
-                  className={cn(
-                    'truncate text-sm font-bold tracking-tight text-slate-900 transition-opacity',
-                    isSidebarCollapsed && 'lg:hidden'
-                  )}
-                >
-                  Workspace
-                </span>
+              <span
+                className={cn(
+                  'truncate text-sm font-semibold tracking-tight text-slate-900 transition-opacity',
+                  isSidebarCollapsed && 'lg:hidden'
+                )}
+              >
+                Workspace
               </span>
             </div>
 
@@ -134,7 +127,7 @@ export default function DashboardLayout({
                 <div key={group.label} className={groupIndex > 0 ? 'mt-5' : undefined}>
                   <p
                     className={cn(
-                      'px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400',
+                      'px-2.5 pb-1.5 text-xs font-semibold text-slate-500',
                       isSidebarCollapsed && 'lg:hidden'
                     )}
                   >

@@ -15,13 +15,21 @@ export async function resumeAnalysisJobInTransaction(tx:Transaction,userId:numbe
   if(!existing||(autoOwner ? existing.status!=='running'||existing.workerOwner!==autoOwner||!existing.workerLeaseUntil||existing.workerLeaseUntil<=new Date() : existing.status!=='failed'))return {error:'Only failed analysis jobs can be continued',status:409} as const;
   let quickVersion:Awaited<ReturnType<typeof readModelVersion>>|null;
   let deepVersion:Awaited<ReturnType<typeof readModelVersion>>|null;
+  let pinnedUnreadable=false;
   try {
     quickVersion=existing.quickModelVersionId ? await readModelVersion(tx,existing.quickModelVersionId) : null;
     deepVersion=existing.deepModelVersionId ? await readModelVersion(tx,existing.deepModelVersionId) : null;
   } catch(error) {
-    if(scheduled && error instanceof Error && ['Pinned model version unavailable','Model key unavailable or invalid'].includes(error.message))
-      return {error:'Pinned model credentials unavailable',status:409} as const;
-    throw error;
+    const unreadable=error instanceof Error && ['Pinned model version unavailable','Model key unavailable or invalid'].includes(error.message);
+    if(unreadable && scheduled)return {error:'Pinned model credentials unavailable',status:409} as const;
+    if(unreadable) {
+      // The pinned credential can no longer be read (rotated or removed keyring
+      // material). Treat it as absent so legacy-evidence handling and an
+      // explicit replacement model can still continue the job.
+      pinnedUnreadable=true;
+      quickVersion=null;
+      deepVersion=null;
+    } else throw error;
   }
   const [legacy]=(!quickVersion || !deepVersion) ? await tx.select().from(analysisJobLegacyConfigs).where(eq(analysisJobLegacyConfigs.jobId,jobId)) : [];
   const historical=legacy?.evidence || {};
@@ -63,7 +71,9 @@ export async function resumeAnalysisJobInTransaction(tx:Transaction,userId:numbe
       } : null});
     changed=pinned;
   }else if(!quickVersion || !deepVersion) {
-    return {error:'This older job has no reliable model version. Select models to continue.',status:409} as const;
+    return {error:pinnedUnreadable
+      ? 'The pinned model credentials can no longer be read. Select models to continue.'
+      : 'This older job has no reliable model version. Select models to continue.',status:409} as const;
   }else if((await unavailableJobModels(existing,tx)).length) {
     return {error:'The model is unavailable. Use "Change models and continue" or ask an administrator to restore it.',status:409} as const;
   }

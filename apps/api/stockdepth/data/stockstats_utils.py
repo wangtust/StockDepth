@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 # Per-process, bounded OHLCV reuse. Realtime bars expire within 60 seconds.
 _OHLCV_CACHE = OrderedDict()
 _OHLCV_LOCK = threading.RLock()
+_SYMBOL_LOCKS: dict[str, threading.Lock] = {}
 
 
 def _file_signature(path):
@@ -93,59 +94,65 @@ def load_ohlcv(symbol: str, curr_date: str) -> pd.DataFrame:
     includes_today = curr_date_dt.normalize() >= today_date.normalize()
 
     key = (data_file, curr_date_dt.normalize().isoformat(), realtime_data)
+    # Serialize downloads per symbol: parallel analysts in one run (and
+    # concurrent runs over the same symbol) share a single fetch instead of
+    # stampeding the provider with duplicate identical requests.
     with _OHLCV_LOCK:
-        cached = _OHLCV_CACHE.get(key)
-        if cached and cached[0] > time.monotonic() and cached[1] == _file_signature(data_file):
+        symbol_lock = _SYMBOL_LOCKS.setdefault(safe_symbol, threading.Lock())
+    with symbol_lock:
+        with _OHLCV_LOCK:
+            cached = _OHLCV_CACHE.get(key)
+            if cached and cached[0] > time.monotonic() and cached[1] == _file_signature(data_file):
+                _OHLCV_CACHE.move_to_end(key)
+                return cached[2].copy(deep=True)
+
+        if os.path.exists(data_file) and not includes_today:
+            data = pd.read_csv(data_file, on_bad_lines="skip", encoding="utf-8")
+        else:
+            data = yf_retry(lambda: yf.download(
+                canonical_yahoo_symbol(symbol),
+                start=start_str,
+                end=end_str,
+                multi_level_index=False,
+                progress=False,
+                auto_adjust=True,
+            ))
+            data = data.reset_index()
+            temporary = None
+            try:
+                with tempfile.NamedTemporaryFile(dir=config["data_cache_dir"], suffix=".csv.tmp", delete=False) as file:
+                    temporary = file.name
+                data.to_csv(temporary, index=False, encoding="utf-8")
+                os.replace(temporary, data_file)
+            finally:
+                if temporary and os.path.exists(temporary):
+                    os.unlink(temporary)
+
+        # An empty or column-less response (provider rate limit, invalid symbol,
+        # transient outage) must fail with an actionable message instead of a
+        # KeyError deep inside indicator math.
+        if data is None or data.empty or "Date" not in data.columns or "Close" not in data.columns:
+            raise ValueError(
+                f"No price data available for {symbol} ({start_str} to {end_str}). "
+                "The market data source returned an empty response; it may be "
+                "rate-limited or the symbol/range may be invalid. Retry later, "
+                "enable realtime data, or choose another ticker."
+            )
+
+        # Apply the cutoff before filling gaps: future rows must never backfill
+        # missing historical prices. Preserve local trading dates, ignoring timezone.
+        dates = pd.to_datetime(data["Date"], errors="coerce")
+        if dates.dt.tz is not None:
+            dates = dates.dt.tz_localize(None)
+        data["Date"] = dates
+        data = _clean_dataframe(data[dates <= curr_date_dt].copy())
+        with _OHLCV_LOCK:
+            _OHLCV_CACHE[key] = (time.monotonic() + (60 if includes_today else 300), _file_signature(data_file), data.copy(deep=True))
             _OHLCV_CACHE.move_to_end(key)
-            return cached[2].copy(deep=True)
+            while len(_OHLCV_CACHE) > 32:
+                _OHLCV_CACHE.popitem(last=False)
 
-    if os.path.exists(data_file) and not includes_today:
-        data = pd.read_csv(data_file, on_bad_lines="skip", encoding="utf-8")
-    else:
-        data = yf_retry(lambda: yf.download(
-            canonical_yahoo_symbol(symbol),
-            start=start_str,
-            end=end_str,
-            multi_level_index=False,
-            progress=False,
-            auto_adjust=True,
-        ))
-        data = data.reset_index()
-        temporary = None
-        try:
-            with tempfile.NamedTemporaryFile(dir=config["data_cache_dir"], suffix=".csv.tmp", delete=False) as file:
-                temporary = file.name
-            data.to_csv(temporary, index=False, encoding="utf-8")
-            os.replace(temporary, data_file)
-        finally:
-            if temporary and os.path.exists(temporary):
-                os.unlink(temporary)
-
-    # An empty or column-less response (provider rate limit, invalid symbol,
-    # transient outage) must fail with an actionable message instead of a
-    # KeyError deep inside indicator math.
-    if data is None or data.empty or "Date" not in data.columns or "Close" not in data.columns:
-        raise ValueError(
-            f"No price data available for {symbol} ({start_str} to {end_str}). "
-            "The market data source returned an empty response; it may be "
-            "rate-limited or the symbol/range may be invalid. Retry later, "
-            "enable realtime data, or choose another ticker."
-        )
-
-    # Apply the cutoff before filling gaps: future rows must never backfill
-    # missing historical prices. Preserve local trading dates, ignoring timezone.
-    dates = pd.to_datetime(data["Date"], errors="coerce")
-    if dates.dt.tz is not None:
-        dates = dates.dt.tz_localize(None)
-    data["Date"] = dates
-    data = _clean_dataframe(data[dates <= curr_date_dt].copy())
-    with _OHLCV_LOCK:
-        _OHLCV_CACHE[key] = (time.monotonic() + (60 if includes_today else 300), _file_signature(data_file), data.copy(deep=True))
-        _OHLCV_CACHE.move_to_end(key)
-        while len(_OHLCV_CACHE) > 32:
-            _OHLCV_CACHE.popitem(last=False)
-
-    return data
+        return data
 
 
 def latest_ohlcv_date(symbol: str, curr_date: str) -> str:

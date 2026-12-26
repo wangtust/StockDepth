@@ -14,7 +14,7 @@ flowchart LR
     Backend --> Core[packages/core domain layer]
     Workers[Workers · analysis / market / paper] --> Core
     Core --> DB[(PostgreSQL)]
-    Workers --> Engine[Analysis engine · Python FastAPI :8008]
+    Workers --> Engine[Analysis engine · Python stdlib HTTP :8008]
     Engine --> Providers[Model providers]
     Engine --> Files[Report & checkpoint files]
     Workers -->|sync reports / decisions| DB
@@ -74,7 +74,7 @@ All services read the root `.env`. Key variables:
 
 | Variable | Used by | Purpose |
 | --- | --- | --- |
-| `POSTGRES_URL` | backend, workers, engine | database connection |
+| `POSTGRES_URL` | backend, workers | database connection |
 | `AUTH_SECRET` | frontend, backend | session JWT signing |
 | `BASE_URL` | frontend, backend | public origin (cookies, Stripe) |
 | `STOCKDEPTH_BACKEND_URL` | frontend | backend base for rewrites/proxy (default `http://127.0.0.1:8009`) |

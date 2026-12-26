@@ -202,6 +202,13 @@ importers:
       zod:
         specifier: 4.6.6
         version: 4.6.6
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.5
+        version: 22.20.5
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
 
   apps/web:
     dependencies:
@@ -223,9 +230,6 @@ importers:
       autoprefixer:
         specifier: 10.6.1
         version: 10.6.1(postcss@8.5.29)
-      bcryptjs:
-        specifier: 3.0.3
-        version: 3.0.3
       class-variance-authority:
         specifier: 0.7.1
         version: 0.7.1
@@ -238,9 +242,6 @@ importers:
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
-      drizzle-orm:
-        specifier: 0.45.2
-        version: 0.45.2(@opentelemetry/api@1.9.1)(postgres@3.4.9)
       jose:
         specifier: 6.2.12
         version: 6.2.12
@@ -253,9 +254,6 @@ importers:
       postcss:
         specifier: 8.5.29
         version: 8.5.29
-      postgres:
-        specifier: 3.4.9
-        version: 3.4.9
       radix-ui:
         specifier: 1.7.0
         version: 1.7.0(@types/react-dom@19.1.5(@types/react@19.1.4))(@types/react@19.1.4)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
@@ -265,12 +263,6 @@ importers:
       react-dom:
         specifier: 19.1.0
         version: 19.1.0(react@19.1.0)
-      server-only:
-        specifier: 0.0.1
-        version: 0.0.1
-      stripe:
-        specifier: 18.1.0
-        version: 18.1.0(@types/node@22.20.5)
       swr:
         specifier: 2.5.1
         version: 2.5.1(react@19.1.0)

@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { compare } = require(path.resolve(__dirname, '../../apps/web/node_modules/bcryptjs'));
+const { compare } = require(path.resolve(__dirname, '../../apps/backend/node_modules/bcryptjs'));
 const { initializeAdmin } = require('../initialize-admin.cjs');
 
 const config = { STOCKDEPTH_ADMIN_EMAIL: 'admin@example.com', STOCKDEPTH_ADMIN_PASSWORD: 'example-password' };

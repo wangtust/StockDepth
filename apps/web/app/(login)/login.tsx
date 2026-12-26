@@ -16,7 +16,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { signIn, signUp } from './actions';
-import { ActionState } from '@/lib/auth/middleware';
+import { ActionState } from '@/lib/auth/action-state';
 
 const highlights = [
   {

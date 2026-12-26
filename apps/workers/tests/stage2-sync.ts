@@ -1,9 +1,9 @@
-import { billingAccounts } from '@/lib/db/schema';
-import { mutateCredits } from '@/lib/credits/ledger';
+import { billingAccounts } from '@core/db/schema';
+import { mutateCredits } from '@core/server/credits-ledger';
 import assert from 'node:assert/strict';
 import { eq, sql } from 'drizzle-orm';
-import { db, client } from '@/lib/db/drizzle';
-import { analysisJobs, analysisReports, analysisModelCalls, users } from '@/lib/db/schema';
+import { db, client } from '@core/db/drizzle';
+import { analysisJobs, analysisReports, analysisModelCalls, users } from '@core/db/schema';
 import { claimAnalysis, LostOwnershipError } from '../src/analysis-ownership';
 import { createServer } from 'node:http';
 async function main() {

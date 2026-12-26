@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { redirect } from 'next/navigation';
 import { proxyToBackend } from '@/lib/backend/server-api';
-import { ActionState } from '@/lib/auth/middleware';
+import { ActionState } from '@/lib/auth/action-state';
 
 const signInSchema = z.object({
   email: z.string().email().min(3).max(255),

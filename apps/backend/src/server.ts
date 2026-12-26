@@ -95,6 +95,7 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   ['POST', '/api/paper/watchlist', r_paper_watchlist_route.POST],
   ['DELETE', '/api/paper/watchlist', r_paper_watchlist_route.DELETE],
   ['GET', '/api/stripe/checkout', r_stripe_checkout_route.GET],
+  ['POST', '/api/stripe/checkout', r_stripe_checkout_route.POST],
   ['POST', '/api/stripe/webhook', r_stripe_webhook_route.POST],
 ];
 

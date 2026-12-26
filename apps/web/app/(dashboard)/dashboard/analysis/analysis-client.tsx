@@ -23,7 +23,7 @@ import { AnalysisProgress } from '@/components/analysis-progress';
 import { MarkdownRenderer } from '@/components/markdown-renderer';
 import { PageHeader } from '@/components/page-header';
 import { cn } from '@/lib/utils';
-import { FileSearch, Loader2, Maximize2, Minimize2, MoreHorizontal, Play, RefreshCcw, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { FileSearch, ChevronDown, Loader2, Maximize2, Minimize2, MoreHorizontal, Play, RefreshCcw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import {
   getDepthCreditCostFromConfig,
   getDepthLabel,
@@ -134,6 +134,13 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
   const reportPanelRef = useRef<HTMLDivElement | null>(null);
   const [isReportFullscreen, setIsReportFullscreen] = useState(false);
   const reportScrollRef = useRef<HTMLElement | null>(null);
+  // The composer stays expanded on desktop; small screens collapse it so the
+  // queue and report stay above the fold. Collapsing happens post-mount to
+  // keep the server render stable.
+  const [formExpanded, setFormExpanded] = useState(true);
+  useEffect(() => {
+    if (window.matchMedia('(max-width: 1279px)').matches) setFormExpanded(false);
+  }, []);
 
 
   const selectedJob = useMemo(
@@ -399,13 +406,23 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
           <div className="min-w-0 space-y-5 xl:sticky xl:top-6 xl:self-start">
             <Card className="py-5">
               <CardHeader className="px-5">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <span className="flex size-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-                    <SlidersHorizontal className="h-4 w-4" />
-                  </span>
-                  New Analysis
-                </CardTitle>
+                <button
+                  type="button"
+                  aria-expanded={formExpanded}
+                  aria-controls="new-analysis-form"
+                  onClick={() => setFormExpanded(value => !value)}
+                  className="flex w-full items-center justify-between gap-2 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-emerald-500/50 focus-visible:outline-none"
+                >
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <span className="flex size-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                      <SlidersHorizontal className="h-4 w-4" />
+                    </span>
+                    New Analysis
+                  </CardTitle>
+                  <ChevronDown className={cn('size-4 shrink-0 text-slate-400 transition-transform', !formExpanded && '-rotate-90')} />
+                </button>
               </CardHeader>
+              {formExpanded && (
               <CardContent className="px-5">
                 <form className="space-y-4" onSubmit={handleSubmit} onInvalid={event => setInvalidField((event.target as HTMLInputElement).id)} onChange={() => setInvalidField('')}>
                   {invalidField && <p id="analysis-field-error" role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">Complete the highlighted field.</p>}
@@ -519,6 +536,7 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                   </Button>
                 </form>
               </CardContent>
+              )}
             </Card>
 
             <Card className="py-5">
@@ -574,20 +592,17 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                           <StatusLabel status={job.status} />
                         </div>
                       </div>
-                      <div className="mt-1 truncate text-sm text-muted-foreground tabular">
-                        {job.realtimeData ? 'Realtime' : job.tradeDate} · {getDepthLabel(job.depth)} · {job.reportCount || 0} reports
+                      <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground tabular">
+                        <time dateTime={job.createdAt} className="shrink-0">{formatAnalysisDate(new Date(job.createdAt))}</time>
+                        <span aria-hidden="true" className="shrink-0">·</span>
+                        <span className="shrink-0">{job.realtimeData ? 'Realtime' : getDepthLabel(job.depth)}</span>
+                        <span aria-hidden="true" className="shrink-0">·</span>
+                        <span className="shrink-0">{job.reportCount || 0} reports</span>
+                        <span aria-hidden="true" className="shrink-0">·</span>
+                        <span className="truncate">{job.deepModel || job.quickModel || 'Models not recorded'}</span>
                       </div>
-                      <div className="mt-1 truncate text-xs text-muted-foreground">
-                        Models: {job.quickModel && job.deepModel && job.quickModel !== job.deepModel
-                          ? `Quick ${job.quickModel} · Deep ${job.deepModel}`
-                          : job.deepModel || job.quickModel || 'Not recorded'}
-                      </div>
-                      <div className="mt-1 text-xs text-muted-foreground tabular">
-                        Created <time dateTime={job.createdAt}>{formatAnalysisDate(new Date(job.createdAt))}</time>
-                      </div>
-                      {analysisStatusMessage(job) && <p className="mt-2 text-xs text-slate-600">{analysisStatusMessage(job)}</p>}
+                      {analysisStatusMessage(job) && <p className="mt-1.5 truncate text-xs text-slate-600">{analysisStatusMessage(job)}</p>}
                       {(job.status === 'failed' || job.errorMessage) && <ErrorPresentation error={job.errorMessage} jobId={job.id} compact />}
-                      <AnalysisUsage job={job} compact />
                     </button>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild id={`job-menu-trigger-${job.id}`} aria-controls={`job-menu-content-${job.id}`}>
@@ -662,11 +677,7 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                 : 'bg-white shadow-soft'
             )}
           >
-            <CardHeader className="gap-4 border-b border-slate-100 bg-slate-50/50 px-5 py-4 sm:px-6">
-              {selectedJob && <AnalysisUsage job={usageJob?.id === selectedJob.id ? usageJob : selectedJob} calls={usageJob?.id === selectedJob.id ? calls : []} />}
-              {statusJob?.status === 'failed' && <ResumeWithModels key={statusJob.id} jobId={statusJob.id} models={models} quickId={statusJob.quickModelConfigId} deepId={statusJob.deepModelConfigId} disabled={retryingJobId !== null || submitting || deletingJobId !== null} onResume={handleRetryJob} />}
-              {detail?.job?.id === selectedJobId && !!detail?.resumptions?.length && <details className="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-xs"><summary className="cursor-pointer">Model replacement history ({detail.resumptions.length})</summary><ul className="mt-2 space-y-2">{detail.resumptions.map((entry: {id:number;previousQuickModel:string|null;previousDeepModel:string|null;nextQuickModel:string;nextDeepModel:string;createdAt:string})=><li key={entry.id}>{new Date(entry.createdAt).toLocaleString('en-US')} · Quick: {entry.previousQuickModel||'—'} → {entry.nextQuickModel} · Deep: {entry.previousDeepModel||'—'} → {entry.nextDeepModel}</li>)}</ul></details>}
-
+            <CardHeader className="gap-3 border-b border-slate-100 bg-slate-50/50 px-5 py-4 sm:px-6">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <CardTitle className="flex items-center gap-2 text-base text-slate-950">
@@ -728,8 +739,23 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                 </div>
               </div>
 
+              {(selectedJob || (detail?.job?.id === selectedJobId && !!detail?.resumptions?.length)) && (
+                <details className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
+                  <summary className="cursor-pointer font-medium text-slate-700 select-none">Run details</summary>
+                  <div className="mt-2 space-y-2">
+                    {selectedJob && <AnalysisUsage job={usageJob?.id === selectedJob.id ? usageJob : selectedJob} calls={usageJob?.id === selectedJob.id ? calls : []} />}
+                    {detail?.job?.id === selectedJobId && !!detail?.resumptions?.length && (
+                      <div>
+                        <p className="font-medium text-slate-700">Model replacement history ({detail.resumptions.length})</p>
+                        <ul className="mt-1 space-y-1">{detail.resumptions.map((entry: {id:number;previousQuickModel:string|null;previousDeepModel:string|null;nextQuickModel:string;nextDeepModel:string;createdAt:string})=><li key={entry.id}>{new Date(entry.createdAt).toLocaleString('en-US')} · Quick: {entry.previousQuickModel||'—'} → {entry.nextQuickModel} · Deep: {entry.previousDeepModel||'—'} → {entry.nextDeepModel}</li>)}</ul>
+                      </div>
+                    )}
+                  </div>
+                </details>
+              )}
               {statusJob && analysisStatusMessage(statusJob) && <p role="status" className="text-sm text-slate-600">{analysisStatusMessage(statusJob)}</p>}
               {statusJob && (statusJob.status === 'failed' || statusJob.errorMessage) && <ErrorPresentation error={statusJob.errorMessage} jobId={statusJob.id} />}
+              {statusJob?.status === 'failed' && <ResumeWithModels key={statusJob.id} jobId={statusJob.id} models={models} quickId={statusJob.quickModelConfigId} deepId={statusJob.deepModelConfigId} disabled={retryingJobId !== null || submitting || deletingJobId !== null} onResume={handleRetryJob} />}
               {selectedReports.length > 0 && (
                 <div
                   className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
@@ -771,7 +797,7 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                     'scrollbar-slim min-w-0 overflow-auto bg-white px-4 py-5 sm:px-6 sm:py-6 lg:px-8',
                     isReportFullscreen
                       ? 'h-full min-h-0'
-                      : 'min-h-[520px] lg:h-[calc(100dvh-280px)] lg:min-h-[640px]'
+                      : 'min-h-[280px] sm:min-h-[420px] lg:h-[calc(100dvh-280px)] lg:min-h-[640px]'
                   )}
                 >
                   {!selectedReport ? <p role="status">Loading report…</p> : selectedReport.reportKey === 'progress' ? <AnalysisProgress content={selectedReport.content} running={statusJob?.status === 'running'} /> : <MarkdownRenderer
@@ -780,15 +806,18 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                   />}
                 </article>
               ) : (
-                <div className="flex min-h-[520px] items-center justify-center bg-white px-6 text-center">
-                  <div className="max-w-sm">
-                    <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-slate-50 ring-1 ring-slate-100">
-                      <FileSearch className="size-5 text-slate-400" />
-                    </span>
-                    <p className="mt-4 text-sm leading-6 text-muted-foreground">
-                      {detailError ? 'Unable to load reports. Use Retry above.' : detailLoading || reportLoading ? 'Loading reports…' : selectedJobId ? 'No saved reports yet.' : 'Select a completed or running job to view saved reports.'}
+                <div className="flex flex-col items-center justify-center gap-2 bg-white px-6 py-12 text-center sm:py-14">
+                  <span className="flex size-11 items-center justify-center rounded-full bg-slate-50 ring-1 ring-slate-100">
+                    <FileSearch className="size-5 text-slate-400" />
+                  </span>
+                  <p className="max-w-sm text-sm leading-6 text-muted-foreground">
+                    {detailError ? 'Unable to load reports. Use Retry above.' : detailLoading || reportLoading ? 'Loading reports…' : selectedJobId ? 'No saved reports yet.' : 'Select a completed or running job to view saved reports.'}
+                  </p>
+                  {!detailError && !detailLoading && !reportLoading && selectedJobId && (
+                    <p className="max-w-sm text-xs text-slate-400">
+                      Each section of the run appears here as the agents finish it.
                     </p>
-                  </div>
+                  )}
                 </div>
               )}
             </CardContent>

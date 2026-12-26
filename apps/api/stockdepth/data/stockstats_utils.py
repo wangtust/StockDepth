@@ -121,6 +121,17 @@ def load_ohlcv(symbol: str, curr_date: str) -> pd.DataFrame:
             if temporary and os.path.exists(temporary):
                 os.unlink(temporary)
 
+    # An empty or column-less response (provider rate limit, invalid symbol,
+    # transient outage) must fail with an actionable message instead of a
+    # KeyError deep inside indicator math.
+    if data is None or data.empty or "Date" not in data.columns or "Close" not in data.columns:
+        raise ValueError(
+            f"No price data available for {symbol} ({start_str} to {end_str}). "
+            "The market data source returned an empty response; it may be "
+            "rate-limited or the symbol/range may be invalid. Retry later, "
+            "enable realtime data, or choose another ticker."
+        )
+
     # Apply the cutoff before filling gaps: future rows must never backfill
     # missing historical prices. Preserve local trading dates, ignoring timezone.
     dates = pd.to_datetime(data["Date"], errors="coerce")

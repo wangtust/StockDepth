@@ -98,9 +98,12 @@ export async function updatePassword(_state: ActionState, formData: FormData): P
   if (!parsed.success) {
     return { error: parsed.error.issues[0].message };
   }
-  const { data } = await proxyToBackend('/api/account/password', parsed.data);
+  const { status, data } = await proxyToBackend('/api/account/password', parsed.data);
   if (typeof data?.error === 'string') {
     return { ...parsed.data, error: data.error };
+  }
+  if (status < 200 || status >= 300) {
+    return { error: 'The request could not be completed. Please try again.' };
   }
   return { success: typeof data?.success === 'string' ? data.success : 'Password updated successfully.' };
 }
@@ -110,9 +113,12 @@ export async function deleteAccount(_state: ActionState, formData: FormData): Pr
   if (!parsed.success) {
     return { error: parsed.error.issues[0].message };
   }
-  const { data } = await proxyToBackend('/api/account/delete', parsed.data);
+  const { status, data } = await proxyToBackend('/api/account/delete', parsed.data);
   if (typeof data?.error === 'string') {
-    return { ...parsed.data, error: data.error };
+    return { error: data.error };
+  }
+  if (status < 200 || status >= 300) {
+    return { error: 'The request could not be completed. Please try again.' };
   }
   redirect('/sign-in');
 }
@@ -122,9 +128,12 @@ export async function updateAccount(_state: ActionState, formData: FormData): Pr
   if (!parsed.success) {
     return { error: parsed.error.issues[0].message };
   }
-  const { data } = await proxyToBackend('/api/account/update', parsed.data);
+  const { status, data } = await proxyToBackend('/api/account/update', parsed.data);
   if (typeof data?.error === 'string') {
     return { ...parsed.data, error: data.error };
+  }
+  if (status < 200 || status >= 300) {
+    return { error: 'The request could not be completed. Please try again.' };
   }
   return { name: parsed.data.name, success: typeof data?.success === 'string' ? data.success : 'Account updated successfully.' };
 }

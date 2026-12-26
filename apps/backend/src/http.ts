@@ -24,6 +24,26 @@ export class NextResponse extends Response {
   }
 }
 
+/**
+ * Reject cross-site browser submissions (form-based CSRF) for endpoints that
+ * mutate session or send mail. Server-to-server proxies send no Origin header
+ * and pass through; browsers always send Origin on cross-site POSTs.
+ */
+export function ensureTrustedOrigin(request: Request): Response | null {
+  const origin = request.headers.get('origin');
+  if (!origin) return null;
+  let matchesHost = false;
+  try {
+    const url = new URL(origin);
+    matchesHost = ['http:', 'https:'].includes(url.protocol) && url.host === request.headers.get('host');
+  } catch { /* unparseable origins fall through to the comparisons below */ }
+  const configuredOrigin = process.env.BASE_URL ? new URL(process.env.BASE_URL).origin : null;
+  if (origin === configuredOrigin) return null;
+  if (origin === new URL(request.url).origin) return null;
+  if (matchesHost) return null;
+  return NextResponse.json({ error: 'Invalid origin' }, { status: 403 });
+}
+
 /** Copy queued Set-Cookie / custom headers from the request context onto a response. */
 export function attach(response: Response): Response {
   const context = currentContext();

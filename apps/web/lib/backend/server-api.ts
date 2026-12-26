@@ -11,8 +11,12 @@ export const BACKEND_URL = (process.env.STOCKDEPTH_BACKEND_URL || 'http://127.0.
 export async function backendFetch(path: string, init?: RequestInit): Promise<Response> {
   const headerList = await headers();
   const cookie = headerList.get('cookie');
+  // Forward the client identity so backend per-IP limits (public endpoints)
+  // do not collapse every server-rendered visitor into one anonymous bucket.
+  const forwardedFor = headerList.get('x-forwarded-for');
   const headersInit = new Headers(init?.headers);
   if (cookie && !headersInit.has('cookie')) headersInit.set('cookie', cookie);
+  if (forwardedFor && !headersInit.has('x-forwarded-for')) headersInit.set('x-forwarded-for', forwardedFor);
   return fetch(`${BACKEND_URL}${path}`, {
     ...init,
     headers: headersInit,
@@ -80,13 +84,14 @@ export type ProxyResult = {
 /** Forward a server-action payload to the backend, carrying the session cookie. */
 export async function proxyToBackend(
   path: string,
-  body: FormData | Record<string, unknown>
+  body: FormData | Record<string, unknown>,
+  method: string = 'POST'
 ): Promise<ProxyResult> {
   const headerList = await headers();
   const cookie = headerList.get('cookie');
   const isForm = body instanceof FormData;
   const response = await fetch(`${BACKEND_URL}${path}`, {
-    method: 'POST',
+    method,
     body: isForm ? body : JSON.stringify(body),
     headers: {
       ...(isForm ? {} : { 'Content-Type': 'application/json' }),

@@ -20,8 +20,11 @@ type SessionPayload = {
  * back to a single backend session lookup; the backend remains the authority
  * on user status for every API call.
  */
-async function resolveRole(payload: SessionPayload, sessionValue: string): Promise<string | null> {
-  if (payload.user?.role) return payload.user.role;
+async function resolveRole(payload: SessionPayload, sessionValue: string, requireFresh = false): Promise<string | null> {
+  // Admin and auth routes re-check the backend so promotions, demotions and
+  // disabled accounts take effect immediately; dashboard routes keep the
+  // cheap role-claim fast path (the backend stays authoritative for data).
+  if (!requireFresh && payload.user?.role) return payload.user.role;
   try {
     const response = await fetch(`${BACKEND_URL}/api/auth/session`, {
       headers: { cookie: `session=${sessionValue}` },
@@ -58,7 +61,7 @@ export async function middleware(request: NextRequest) {
       });
       const parsed = payload as unknown as SessionPayload;
       const expiresInOneDay = new Date(Date.now() + 24 * 60 * 60 * 1000);
-      const role = await resolveRole(parsed, sessionCookie.value);
+      const role = await resolveRole(parsed, sessionCookie.value, isAdminRoute || isAuthRoute);
 
       if (!role) {
         res.cookies.delete('session');

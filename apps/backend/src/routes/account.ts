@@ -38,10 +38,17 @@ export async function updateAccount(request: Request): Promise<Response> {
   }
   const { name, email } = parsed.data;
 
-  await Promise.all([
-    db.update(users).set({ name, email }).where(eq(users.id, user.id)),
-    logActivity(user.id, ActivityType.UPDATE_ACCOUNT)
-  ]);
+  try {
+    await Promise.all([
+      db.update(users).set({ name, email }).where(eq(users.id, user.id)),
+      logActivity(user.id, ActivityType.UPDATE_ACCOUNT)
+    ]);
+  } catch (error) {
+    if ((error as { code?: string }).code === '23505') {
+      return NextResponse.json({ error: 'That email is already registered.' }, { status: 409 });
+    }
+    throw error;
+  }
 
   return NextResponse.json({ name, success: 'Account updated successfully.' });
 }

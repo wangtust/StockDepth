@@ -8,7 +8,7 @@ import {
   type User
 } from '@core/db/schema';
 import { ensureUserInviteCode } from '@core/referrals/invite-codes';
-import { NextResponse } from '../http';
+import { NextResponse, ensureTrustedOrigin } from '../http';
 import { getUser, setSession, clearSession } from '../auth';
 import { comparePasswords, hashPassword } from '../passwords';
 import { logActivity } from '../services/activity';
@@ -31,6 +31,8 @@ const signInSchema = z.object({
 });
 
 export async function signIn(request: Request): Promise<Response> {
+  const originBlocked = ensureTrustedOrigin(request);
+  if (originBlocked) return originBlocked;
   const raw = await request.json().catch(() => null);
   const parsed = signInSchema.safeParse(raw ?? {});
   if (!parsed.success) {
@@ -41,12 +43,12 @@ export async function signIn(request: Request): Promise<Response> {
   const [foundUser] = await db.select().from(users).where(eq(users.email, email)).limit(1);
 
   if (!foundUser || foundUser.status !== 'active' || foundUser.deletedAt) {
-    return NextResponse.json({ error: 'Invalid email or password. Please try again.', email });
+    return NextResponse.json({ error: 'Invalid email or password. Please try again.', email }, { status: 401 });
   }
 
   const isPasswordValid = await comparePasswords(password, foundUser.passwordHash);
   if (!isPasswordValid) {
-    return NextResponse.json({ error: 'Invalid email or password. Please try again.', email });
+    return NextResponse.json({ error: 'Invalid email or password. Please try again.', email }, { status: 401 });
   }
 
   await Promise.all([
@@ -73,6 +75,8 @@ const signUpSchema = z.object({
 });
 
 export async function signUp(request: Request): Promise<Response> {
+  const originBlocked = ensureTrustedOrigin(request);
+  if (originBlocked) return originBlocked;
   const raw = await request.json().catch(() => null);
   const parsed = signUpSchema.safeParse(raw ?? {});
   if (!parsed.success) {

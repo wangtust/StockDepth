@@ -1,6 +1,6 @@
 // Production cleanup disabled: this tool only reports bounded retention candidates.
 // Idempotency results have no guaranteed expiry contract; retain ALL of them.
-import postgres from '../apps/web/node_modules/postgres';
+import postgres from '../packages/core/node_modules/postgres';
 if (process.argv.includes('--apply')) throw new Error('Production cleanup disabled; dry-run only');
 if (!process.env.POSTGRES_URL) throw new Error('Database environment required');
 const db = postgres(process.env.POSTGRES_URL, { max: 1, onnotice() {} });

@@ -1,51 +1,38 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import {
-  shouldUseSecureCookies,
-  signToken,
-  verifyToken
-} from '@/lib/auth/session';
-import { db } from '@/lib/db/drizzle';
-import { users } from '@/lib/db/schema';
-import { and, eq, isNull } from 'drizzle-orm';
+import { jwtVerify, SignJWT } from 'jose';
+import { shouldUseSecureCookies } from '@/lib/auth/session';
 
 const protectedRoutes = ['/dashboard', '/admin'];
 const adminRoles = ['admin', 'super_admin'];
+const BACKEND_URL = (process.env.STOCKDEPTH_BACKEND_URL || 'http://127.0.0.1:8009').replace(/\/$/, '');
 
-async function getActiveUserRole(userId: number) {
-  const [user] = await db
-    .select({ role: users.role })
-    .from(users)
-    .where(
-      and(
-        eq(users.id, userId),
-        eq(users.status, 'active'),
-        isNull(users.deletedAt)
-      )
-    )
-    .limit(1);
+const key = new TextEncoder().encode(process.env.AUTH_SECRET || '');
 
-  return user?.role ?? null;
-}
+type SessionPayload = {
+  user: { id: number; role?: string };
+  expires: string;
+};
 
-function redirectWithSessionCookie(
-  request: NextRequest,
-  url: string,
-  sessionValue?: string,
-  expires?: Date
-) {
-  const response = NextResponse.redirect(new URL(url, request.url));
-  if (sessionValue && expires) {
-    response.cookies.set({
-      name: 'session',
-      value: sessionValue,
-      httpOnly: true,
-      secure: shouldUseSecureCookies(),
-      sameSite: 'lax',
-      expires
+/**
+ * Session gate without direct database access: tokens carry the role claim
+ * issued by the backend. Tokens minted before the split (no role claim) fall
+ * back to a single backend session lookup; the backend remains the authority
+ * on user status for every API call.
+ */
+async function resolveRole(payload: SessionPayload, sessionValue: string): Promise<string | null> {
+  if (payload.user?.role) return payload.user.role;
+  try {
+    const response = await fetch(`${BACKEND_URL}/api/auth/session`, {
+      headers: { cookie: `session=${sessionValue}` },
+      cache: 'no-store'
     });
+    if (!response.ok) return null;
+    const user = await response.json();
+    return user?.role ?? null;
+  } catch {
+    return null;
   }
-  return response;
 }
 
 export async function middleware(request: NextRequest) {
@@ -66,13 +53,12 @@ export async function middleware(request: NextRequest) {
 
   if (sessionCookie && request.method === 'GET') {
     try {
-      const parsed = await verifyToken(sessionCookie.value);
-      const expiresInOneDay = new Date(Date.now() + 24 * 60 * 60 * 1000);
-      const renewedSession = await signToken({
-        ...parsed,
-        expires: expiresInOneDay.toISOString()
+      const { payload } = await jwtVerify(sessionCookie.value, key, {
+        algorithms: ['HS256']
       });
-      const role = await getActiveUserRole(parsed.user.id);
+      const parsed = payload as unknown as SessionPayload;
+      const expiresInOneDay = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const role = await resolveRole(parsed, sessionCookie.value);
 
       if (!role) {
         res.cookies.delete('session');
@@ -81,6 +67,15 @@ export async function middleware(request: NextRequest) {
         }
         return res;
       }
+
+      const renewedSession = await new SignJWT({
+        user: { id: parsed.user.id, role },
+        expires: expiresInOneDay.toISOString()
+      })
+        .setProtectedHeader({ alg: 'HS256' })
+        .setIssuedAt()
+        .setExpirationTime('1 day from now')
+        .sign(key);
 
       const isAdmin = adminRoles.includes(role);
 
@@ -115,6 +110,26 @@ export async function middleware(request: NextRequest) {
   }
 
   return res;
+}
+
+function redirectWithSessionCookie(
+  request: NextRequest,
+  url: string,
+  sessionValue?: string,
+  expires?: Date
+) {
+  const response = NextResponse.redirect(new URL(url, request.url));
+  if (sessionValue && expires) {
+    response.cookies.set({
+      name: 'session',
+      value: sessionValue,
+      httpOnly: true,
+      secure: shouldUseSecureCookies(),
+      sameSite: 'lax',
+      expires
+    });
+  }
+  return response;
 }
 
 export const config = {

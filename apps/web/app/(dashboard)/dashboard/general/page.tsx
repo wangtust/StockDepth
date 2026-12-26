@@ -5,9 +5,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
+import { PageHeader } from '@/components/page-header';
 import { Loader2 } from 'lucide-react';
 import { updateAccount } from '@/app/(login)/actions';
-import { User } from '@/lib/db/schema';
+import { User } from '@core/db/schema';
 import { safeJson } from '@/lib/http/safe-json';
 import useSWR from 'swr';
 
@@ -42,6 +43,7 @@ function AccountForm({
           placeholder="Enter your name"
           defaultValue={state.name || nameValue}
           required
+          className="h-10"
         />
       </div>
       <div>
@@ -55,6 +57,7 @@ function AccountForm({
           placeholder="Enter your email"
           defaultValue={emailValue}
           required
+          className="h-10"
         />
       </div>
     </>
@@ -80,40 +83,49 @@ export default function GeneralPage() {
 
   return (
     <section className="flex-1 p-4 lg:p-8">
-      <h1 className="text-lg lg:text-2xl font-medium text-gray-900 mb-6">
-        General Settings
-      </h1>
+      <div className="mx-auto max-w-2xl">
+        <PageHeader
+          title="General Settings"
+          description="Update the name and email associated with your account."
+          className="mb-6"
+        />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Account Information</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form className="space-y-4" action={formAction}>
-            <AccountFormWithData state={state} />
-            {state.error && (
-              <p className="text-red-500 text-sm">{state.error}</p>
-            )}
-            {state.success && (
-              <p className="text-green-500 text-sm">{state.success}</p>
-            )}
-            <Button
-              type="submit"
-              className="bg-orange-500 hover:bg-orange-600 text-white"
-              disabled={isPending}
-            >
-              {isPending ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Saving...
-                </>
-              ) : (
-                'Save Changes'
+        <Card>
+          <CardHeader>
+            <CardTitle>Account Information</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form className="space-y-5" action={formAction}>
+              <AccountFormWithData state={state} />
+              {state.error && (
+                <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700" role="alert">
+                  {state.error}
+                </p>
               )}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+              {state.success && (
+                <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-700" role="status">
+                  {state.success}
+                </p>
+              )}
+              <Button
+                type="submit"
+                variant="brand"
+                className="rounded-lg"
+                disabled={isPending}
+              >
+                {isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  'Save Changes'
+                )}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </section>
   );
 }

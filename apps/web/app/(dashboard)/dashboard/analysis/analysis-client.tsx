@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Label } from '@/components/ui/label';
 import {
@@ -20,13 +21,14 @@ import { ErrorPresentation } from '@/components/error-presentation';
 import { analysisStatusMessage } from '@/lib/analysis/client-status-message';
 import { AnalysisProgress } from '@/components/analysis-progress';
 import { MarkdownRenderer } from '@/components/markdown-renderer';
+import { PageHeader } from '@/components/page-header';
 import { cn } from '@/lib/utils';
-import { Loader2, Maximize2, Minimize2, MoreHorizontal, Play, RefreshCcw, Trash2 } from 'lucide-react';
+import { FileSearch, Loader2, Maximize2, Minimize2, MoreHorizontal, Play, RefreshCcw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import {
   getDepthCreditCostFromConfig,
   getDepthLabel,
   normalizePricingConfig
-} from '@/lib/analysis/pricing';
+} from '@core/analysis/pricing';
 
 import { ResumeWithModels, type ResumeSelection } from '@/components/resume-with-models';
 import { AnalysisUsage, type UsageJob, type UsageCall } from '@/components/analysis-usage';
@@ -362,40 +364,51 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
   return (
     <section className="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto flex w-full max-w-[2400px] flex-col gap-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight text-slate-950 lg:text-2xl">
-              Analysis Queue
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Credits: {payload.credits}
-            </p>
-          </div>
+        <PageHeader
+          title="Analysis Queue"
+          description={
+            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>Credits:</span>
+              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-100 tabular">
+                {payload.credits}
+              </span>
+            </span>
+          }
+        >
           <Button
-            className="w-full rounded-md sm:w-auto"
+            className="w-full rounded-lg sm:w-auto"
             variant="outline"
             onClick={() => handleRefresh()}
             disabled={loading || refreshing} aria-busy={refreshing}
           >
-            <RefreshCcw className="h-4 w-4" />
+            <RefreshCcw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
             {refreshing ? 'Refreshing…' : 'Refresh'}
           </Button>
-        </div>
+        </PageHeader>
 
-        {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
+        {notice && (
+          <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+            {notice}
+          </p>
+        )}
         {(error || requestError) && (
           <ErrorPresentation error={requestError} presentation={error ?? undefined} onDismiss={error ? () => setError(null) : undefined} context="request" onRetry={!error && requestError ? handleRefresh : undefined} retrying={refreshing} />
         )}
 
         <div className="grid min-h-0 min-w-0 gap-6 xl:grid-cols-[340px_minmax(0,1fr)] 2xl:grid-cols-[380px_minmax(0,1fr)]">
           <div className="min-w-0 space-y-5 xl:sticky xl:top-6 xl:self-start">
-            <Card className="rounded-lg border-slate-200 py-5 shadow-sm">
+            <Card className="py-5">
               <CardHeader className="px-5">
-                <CardTitle className="text-base">New Analysis</CardTitle>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <span className="flex size-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                    <SlidersHorizontal className="h-4 w-4" />
+                  </span>
+                  New Analysis
+                </CardTitle>
               </CardHeader>
               <CardContent className="px-5">
                 <form className="space-y-4" onSubmit={handleSubmit} onInvalid={event => setInvalidField((event.target as HTMLInputElement).id)} onChange={() => setInvalidField('')}>
-                  {invalidField && <p id="analysis-field-error" role="alert" className="text-sm text-red-700">Complete the highlighted field.</p>}
+                  {invalidField && <p id="analysis-field-error" role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">Complete the highlighted field.</p>}
                   <div>
                     <Label htmlFor="ticker" className="mb-2">
                       Ticker
@@ -408,6 +421,7 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                       onChange={(event) => setTicker(event.target.value.toUpperCase())}
                       placeholder="AAPL"
                       required
+                      className="h-10 font-medium uppercase"
                     />
                   </div>
                   <div>
@@ -423,16 +437,17 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                       onChange={(event) => setTradeDate(event.target.value)}
                       disabled={realtimeData}
                       required
+                      className="h-10"
                     />
                   </div>
                   <label
                     htmlFor="realtimeData"
-                    className="flex cursor-pointer items-center gap-3 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+                    className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm text-slate-700 transition-colors hover:border-slate-300"
                   >
                     <input
                       id="realtimeData"
                       type="checkbox"
-                      className="h-4 w-4 rounded border-slate-300"
+                      className="size-4 rounded border-slate-300 text-emerald-600 accent-emerald-600"
                       checked={realtimeData}
                       onChange={(event) => setRealtimeData(event.target.checked)}
                     />
@@ -445,47 +460,45 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                       <Label htmlFor="language" className="mb-2">
                         Language
                       </Label>
-                      <select
+                      <Select
                         id="language"
-                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                         value={language}
                         onChange={(event) => setLanguage(event.target.value)}
                       >
                         <option value="Chinese">Chinese</option>
                         <option value="English">English</option>
-                      </select>
+                      </Select>
                     </div>
                     <div>
                       <Label htmlFor="depth" className="mb-2">
                         Depth
                       </Label>
-                      <select
+                      <Select
                         id="depth"
-                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                         value={depth}
                         onChange={(event) => setDepth(Number(event.target.value))}
                       >
                         <option value={1}>Shallow · {pricing[1]} credit{pricing[1] === 1 ? '' : 's'}</option>
                         <option value={3}>Medium · {pricing[3]} credits</option>
                         <option value={5}>Deep · {pricing[5]} credits</option>
-                      </select>
+                      </Select>
                     </div>
                   </div>
                   {models.length ? (
                     <div className="space-y-3">
-                      <div><Label htmlFor="analysis-quick-model" className="mb-2">Quick Model · Research and debate</Label><select aria-invalid={invalidField === "analysis-quick-model"} aria-describedby={invalidField === "analysis-quick-model" ? "analysis-field-error" : undefined} id="analysis-quick-model" className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={selectedQuickId ?? ''} onChange={event => setQuickModelConfigId(Number(event.target.value))} required>{quickModels.map(model => <option key={model.id} value={model.id}>{model.name} · {model.modelName}</option>)}</select></div>
-                      <div><Label htmlFor="analysis-deep-model" className="mb-2">Deep Model · In-depth research and decisions</Label><select aria-invalid={invalidField === "analysis-deep-model"} aria-describedby={invalidField === "analysis-deep-model" ? "analysis-field-error" : undefined} id="analysis-deep-model" className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={selectedDeepId ?? ''} onChange={event => setDeepModelConfigId(Number(event.target.value))} required>{deepModels.map(model => <option key={model.id} value={model.id}>{model.name} · {model.modelName}</option>)}</select></div>
+                      <div><Label htmlFor="analysis-quick-model" className="mb-2">Quick Model · Research and debate</Label><Select aria-invalid={invalidField === "analysis-quick-model"} aria-describedby={invalidField === "analysis-quick-model" ? "analysis-field-error" : undefined} id="analysis-quick-model" value={selectedQuickId ?? ''} onChange={event => setQuickModelConfigId(Number(event.target.value))} required>{quickModels.map(model => <option key={model.id} value={model.id}>{model.name} · {model.modelName}</option>)}</Select></div>
+                      <div><Label htmlFor="analysis-deep-model" className="mb-2">Deep Model · In-depth research and decisions</Label><Select aria-invalid={invalidField === "analysis-deep-model"} aria-describedby={invalidField === "analysis-deep-model" ? "analysis-field-error" : undefined} id="analysis-deep-model" value={selectedDeepId ?? ''} onChange={event => setDeepModelConfigId(Number(event.target.value))} required>{deepModels.map(model => <option key={model.id} value={model.id}>{model.name} · {model.modelName}</option>)}</Select></div>
                       <p className="text-xs text-slate-500">Choose models for initial research and in-depth decisions.</p>
                     </div>
-                  ) : <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">No models are available. Contact your administrator.</div>}
-                  <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+                  ) : <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">No models are available. Contact your administrator.</div>}
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-600">
                     <div className="flex items-center justify-between gap-3">
                       <span>{getDepthLabel(depth)} analysis</span>
-                      <span className="font-medium text-slate-950">
+                      <span className="font-semibold text-slate-950 tabular">
                         {selectedDepthCost} credits
                       </span>
                     </div>
-                    <div className="mt-1 text-xs text-slate-500">
+                    <div className="mt-1 text-xs text-slate-500 tabular">
                       Balance after queueing:{' '}
                       {Math.max(0, payload.credits - selectedDepthCost)}
                     </div>
@@ -493,7 +506,8 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                   <Button
                     aria-busy={submitting}
                     type="submit"
-                    className="w-full rounded-md"
+                    variant="brand"
+                    className="h-10 w-full rounded-lg font-semibold"
                     disabled={submitting || retryingJobId !== null || deletingJobId !== null || !hasEnoughCredits || !selectedQuickId || !selectedDeepId}
                   >
                     {submitting ? (
@@ -507,36 +521,36 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
               </CardContent>
             </Card>
 
-            <Card className="rounded-lg border-slate-200 py-5 shadow-sm">
+            <Card className="py-5">
               <CardHeader className="px-5">
                 <div className="flex items-center justify-between gap-3">
                   <CardTitle className="text-base">Jobs</CardTitle>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 tabular">
                     {payload.jobs.length}
                   </span>
                 </div>
               </CardHeader>
               <CardContent className="px-5">
                 <div className="mb-3 flex gap-2">
-                  {before !== null && <Button variant="outline" size="sm" onClick={() => { setBefore(null); }}>First page</Button>}
-                  {payload.nextCursor && <Button variant="outline" size="sm" onClick={() => setBefore(payload.nextCursor!)}>Next page</Button>}
+                  {before !== null && <Button variant="outline" size="sm" className="rounded-lg" onClick={() => { setBefore(null); }}>First page</Button>}
+                  {payload.nextCursor && <Button variant="outline" size="sm" className="rounded-lg" onClick={() => setBefore(payload.nextCursor!)}>Next page</Button>}
                 </div>
-                <div className="max-h-[420px] space-y-2 overflow-auto pr-1">
+                <div className="scrollbar-slim max-h-[420px] space-y-2 overflow-auto pr-1">
                   {loading && <p role="status" className="py-3 text-sm text-slate-500">Loading jobs…</p>}
                   {jobsLoadError && (
-                    <div role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700">
+                    <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
                       <ErrorPresentation error={jobsLoadError} context="request" compact />
-                      <Button type="button" variant="outline" className="mt-2" onClick={() => loadJobs()}>Retry loading</Button>
+                      <Button type="button" variant="outline" className="mt-2 rounded-lg" onClick={() => loadJobs()}>Retry loading</Button>
                     </div>
                   )}
                   {!loading && !jobsLoadError && payload.jobs.length === 0 && <p className="py-3 text-sm text-slate-500">No jobs yet.</p>}
                   {payload.jobs.map((job) => (
                     <div key={job.id} className="relative">
                     <button
-                      className={`w-full rounded-md border py-3 pl-3 pr-12 text-left transition ${
+                      className={`w-full rounded-xl border py-3 pl-3.5 pr-12 text-left transition ${
                         selectedJobId === job.id
-                          ? 'border-slate-900 bg-white shadow-sm ring-1 ring-slate-900/5'
-                          : 'border-slate-200 bg-white/70 hover:border-slate-300 hover:bg-white'
+                          ? 'border-emerald-300 bg-emerald-50/50 shadow-sm ring-1 ring-emerald-200'
+                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
                       }`}
                       aria-pressed={selectedJobId === job.id}
                       onPointerEnter={() => {
@@ -550,7 +564,7 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                       type="button"
                     >
                       <div className="flex min-w-0 items-center justify-between gap-3">
-                        <span className="truncate font-medium text-slate-950">
+                        <span className="truncate font-semibold text-slate-950">
                           {job.ticker}
                         </span>
                         <div className="flex shrink-0 items-center gap-2">
@@ -560,15 +574,15 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                           <StatusLabel status={job.status} />
                         </div>
                       </div>
-                      <div className="mt-1 truncate text-sm text-muted-foreground">
+                      <div className="mt-1 truncate text-sm text-muted-foreground tabular">
                         {job.realtimeData ? 'Realtime' : job.tradeDate} · {getDepthLabel(job.depth)} · {job.reportCount || 0} reports
                       </div>
-                      <div className="mt-1 text-xs text-muted-foreground">
+                      <div className="mt-1 truncate text-xs text-muted-foreground">
                         Models: {job.quickModel && job.deepModel && job.quickModel !== job.deepModel
                           ? `Quick ${job.quickModel} · Deep ${job.deepModel}`
                           : job.deepModel || job.quickModel || 'Not recorded'}
                       </div>
-                      <div className="mt-1 text-xs text-muted-foreground">
+                      <div className="mt-1 text-xs text-muted-foreground tabular">
                         Created <time dateTime={job.createdAt}>{formatAnalysisDate(new Date(job.createdAt))}</time>
                       </div>
                       {analysisStatusMessage(job) && <p className="mt-2 text-xs text-slate-600">{analysisStatusMessage(job)}</p>}
@@ -581,7 +595,7 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="absolute right-1.5 top-1.5 h-8 w-8"
+                          className="absolute right-1.5 top-1.5 h-8 w-8 rounded-lg"
                           aria-label={`${job.ticker} job actions`}
                           disabled={deletingJobId !== null || submitting || retryingJobId !== null || changingVisibilityJobId !== null}
                         >
@@ -630,7 +644,7 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
           {isReportFullscreen && (
             <button
               aria-label="Exit report fullscreen"
-              className="fixed inset-0 z-40 bg-slate-950/20 backdrop-blur-sm"
+              className="fixed inset-0 z-40 bg-slate-950/25 backdrop-blur-sm"
               onClick={() => setIsReportFullscreen(false)}
               type="button"
             />
@@ -642,20 +656,26 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
             aria-modal={isReportFullscreen ? true : undefined}
             aria-label={isReportFullscreen ? "Analysis report" : undefined}
             className={cn(
-              'min-w-0 gap-0 overflow-hidden rounded-lg border-slate-200 bg-white py-0 shadow-sm transition-all duration-300 ease-out',
-              isReportFullscreen &&
-                'fixed inset-3 z-50 rounded-xl border-slate-300 shadow-2xl sm:inset-5 lg:inset-6'
+              'min-w-0 gap-0 overflow-hidden py-0 transition-all duration-300 ease-out',
+              isReportFullscreen
+                ? 'fixed inset-3 z-50 rounded-2xl border-slate-300 shadow-2xl sm:inset-5 lg:inset-6'
+                : 'bg-white shadow-soft'
             )}
           >
-            <CardHeader className="gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-6">
+            <CardHeader className="gap-4 border-b border-slate-100 bg-slate-50/50 px-5 py-4 sm:px-6">
               {selectedJob && <AnalysisUsage job={usageJob?.id === selectedJob.id ? usageJob : selectedJob} calls={usageJob?.id === selectedJob.id ? calls : []} />}
               {statusJob?.status === 'failed' && <ResumeWithModels key={statusJob.id} jobId={statusJob.id} models={models} quickId={statusJob.quickModelConfigId} deepId={statusJob.deepModelConfigId} disabled={retryingJobId !== null || submitting || deletingJobId !== null} onResume={handleRetryJob} />}
-              {detail?.job?.id === selectedJobId && !!detail?.resumptions?.length && <details className="mt-3 rounded-md border p-3 text-xs"><summary className="cursor-pointer">Model replacement history ({detail.resumptions.length})</summary><ul className="mt-2 space-y-2">{detail.resumptions.map((entry: {id:number;previousQuickModel:string|null;previousDeepModel:string|null;nextQuickModel:string;nextDeepModel:string;createdAt:string})=><li key={entry.id}>{new Date(entry.createdAt).toLocaleString('en-US')} · Quick: {entry.previousQuickModel||'—'} → {entry.nextQuickModel} · Deep: {entry.previousDeepModel||'—'} → {entry.nextDeepModel}</li>)}</ul></details>}
+              {detail?.job?.id === selectedJobId && !!detail?.resumptions?.length && <details className="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-xs"><summary className="cursor-pointer">Model replacement history ({detail.resumptions.length})</summary><ul className="mt-2 space-y-2">{detail.resumptions.map((entry: {id:number;previousQuickModel:string|null;previousDeepModel:string|null;nextQuickModel:string;nextDeepModel:string;createdAt:string})=><li key={entry.id}>{new Date(entry.createdAt).toLocaleString('en-US')} · Quick: {entry.previousQuickModel||'—'} → {entry.nextQuickModel} · Deep: {entry.previousDeepModel||'—'} → {entry.nextDeepModel}</li>)}</ul></details>}
 
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
-                  <CardTitle className="text-base text-slate-950">Report</CardTitle>
-                  <p className="mt-1 truncate text-sm text-muted-foreground">
+                  <CardTitle className="flex items-center gap-2 text-base text-slate-950">
+                    <span className="flex size-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+                      <FileSearch className="h-4 w-4" />
+                    </span>
+                    Report
+                  </CardTitle>
+                  <p className="mt-1.5 truncate text-sm text-muted-foreground">
                     {selectedJob
                       ? `${selectedJob.ticker} · ${selectedJob.realtimeData ? 'Realtime' : selectedJob.tradeDate}`
                       : 'Select a completed or running job to view saved reports.'}
@@ -664,7 +684,7 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                 <div className="flex flex-wrap items-center gap-3">
                   {statusJob?.status === 'failed' && (
                     <Button
-                      className="rounded-md"
+                      className="rounded-lg"
                       disabled={retryingJobId !== null || submitting || deletingJobId !== null}
                       onClick={() => handleRetryJob(statusJob.id)}
                       size="sm"
@@ -685,7 +705,7 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                         ? 'Exit report fullscreen'
                         : 'Enter report fullscreen'
                     }
-                    className="flex size-9 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm transition hover:bg-emerald-100 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                    className="flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 focus-visible:ring-2 focus-visible:ring-emerald-500/50 focus-visible:outline-none"
                     onClick={() => setIsReportFullscreen(!isReportFullscreen)}
                     title={
                       isReportFullscreen
@@ -701,7 +721,7 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                     )}
                   </button>
                   {selectedReports.length > 0 && (
-                    <span className="w-fit rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-100">
+                    <span className="w-fit rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-100 tabular">
                       {selectedReports.length} sections
                     </span>
                   )}
@@ -724,7 +744,10 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                       variant={
                         effectiveReportKey === report.reportKey ? 'default' : 'outline'
                       }
-                      className="max-w-[240px] shrink-0 overflow-hidden text-ellipsis rounded-md"
+                      className={cn(
+                        'max-w-[240px] shrink-0 overflow-hidden text-ellipsis rounded-lg',
+                        effectiveReportKey === report.reportKey && 'bg-slate-950 hover:bg-slate-800'
+                      )}
                       onPointerEnter={() => {
                         if (effectiveReportKey !== report.reportKey) warmAnalysisRead(`/api/analysis/jobs/${selectedJobId}?report=${encodeURIComponent(report.reportKey)}`);
                       }}
@@ -745,7 +768,7 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                   ref={reportScrollRef}
                   key={`${selectedJobId}-${selectedReport?.reportKey || selectedReportKey}`}
                   className={cn(
-                    'min-w-0 overflow-auto bg-white px-4 py-5 sm:px-6 sm:py-6 lg:px-8',
+                    'scrollbar-slim min-w-0 overflow-auto bg-white px-4 py-5 sm:px-6 sm:py-6 lg:px-8',
                     isReportFullscreen
                       ? 'h-full min-h-0'
                       : 'min-h-[520px] lg:h-[calc(100dvh-280px)] lg:min-h-[640px]'
@@ -758,9 +781,14 @@ export default function AnalysisClient({ initialPayload }: { initialPayload: Job
                 </article>
               ) : (
                 <div className="flex min-h-[520px] items-center justify-center bg-white px-6 text-center">
-                  <p className="max-w-sm text-sm text-muted-foreground">
-                    {detailError ? 'Unable to load reports. Use Retry above.' : detailLoading || reportLoading ? 'Loading reports…' : selectedJobId ? 'No saved reports yet.' : 'Select a completed or running job to view saved reports.'}
-                  </p>
+                  <div className="max-w-sm">
+                    <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-slate-50 ring-1 ring-slate-100">
+                      <FileSearch className="size-5 text-slate-400" />
+                    </span>
+                    <p className="mt-4 text-sm leading-6 text-muted-foreground">
+                      {detailError ? 'Unable to load reports. Use Retry above.' : detailLoading || reportLoading ? 'Loading reports…' : selectedJobId ? 'No saved reports yet.' : 'Select a completed or running job to view saved reports.'}
+                    </p>
+                  </div>
                 </div>
               )}
             </CardContent>
@@ -783,8 +811,18 @@ function StatusLabel({ status }: { status: string }) {
 
   return (
     <span
-      className={`inline-flex h-6 items-center rounded-full border px-2.5 text-xs font-medium ${className}`}
+      className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium capitalize ${className}`}
     >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'size-1.5 rounded-full',
+          status === 'complete' ? 'bg-emerald-500'
+            : status === 'failed' ? 'bg-red-500'
+            : status === 'running' ? 'bg-blue-500 motion-safe:animate-pulse'
+            : 'bg-amber-500'
+        )}
+      />
       {status}
     </span>
   );

@@ -1,8 +1,8 @@
 // Isolated schema; queues synthetic jobs only. No runner or model requests.
 import assert from 'node:assert/strict';
 import {randomUUID,randomBytes} from 'node:crypto';
-import {config} from '../../apps/web/node_modules/dotenv';
-import postgres from '../../apps/web/node_modules/postgres';
+import {config} from '../../packages/core/node_modules/dotenv';
+import postgres from '../../packages/core/node_modules/postgres';
 config({path:'.env'});
 async function main() {
  const admin=postgres(process.env.POSTGRES_URL!,{max:1}),schema=`resume_test_${randomUUID().replaceAll('-','')}`;let client:ReturnType<typeof postgres>|undefined;let schemaCreated=false;
@@ -20,16 +20,16 @@ async function main() {
   }
   const url=new URL(process.env.POSTGRES_URL!);url.searchParams.set('search_path',schema);process.env.POSTGRES_URL=url.toString();
   process.env.STOCKDEPTH_MODEL_KEY_ID='fixture';process.env.STOCKDEPTH_MODEL_KEYRING=JSON.stringify({fixture:randomBytes(32).toString('base64url')});
-  const {db,client:connection}=await import('../../apps/web/lib/db/drizzle');client=connection;
+  const {db,client:connection}=await import('../../packages/core/src/db/drizzle');client=connection;
   assert.equal((await client`select current_schema() as name`)[0].name,schema);
-  const {analysisJobs:jobs,analysisJobResumptions:history,llmModelConfigs:models,analysisModelCalls:calls,analysisReports:reports,users,billingAccounts}=await import('../../apps/web/lib/db/schema');
-  const {resumeAnalysisJob}=await import('../../apps/web/lib/analysis/resume-job');
+  const {analysisJobs:jobs,analysisJobResumptions:history,llmModelConfigs:models,analysisModelCalls:calls,analysisReports:reports,users,billingAccounts}=await import('../../packages/core/src/db/schema');
+  const {resumeAnalysisJob}=await import('../../packages/core/src/analysis/resume-job');
   const {createModelFixture,updateModelFixture}=await import('./model-fixture');
-  const {pinModelVersions,readModelVersion,readCurrentModelConfig}=await import('../../apps/web/lib/analysis/model-versions');
-  const {decryptModelKey}=await import('../../apps/web/lib/security/model-key');
-  const {publicAnalysisJob}=await import('../../apps/web/lib/analysis/public-job');
-  const {resumptionHistory}=await import('../../apps/web/lib/analysis/resumption-history');
-  const {eq}=await import('../../apps/web/node_modules/drizzle-orm');
+  const {pinModelVersions,readModelVersion,readCurrentModelConfig}=await import('../../packages/core/src/analysis/model-versions');
+  const {decryptModelKey}=await import('../../packages/core/src/security/model-key');
+  const {publicAnalysisJob}=await import('../../packages/core/src/analysis/public-job');
+  const {resumptionHistory}=await import('../../packages/core/src/analysis/resumption-history');
+  const {eq}=await import('../../packages/core/node_modules/drizzle-orm');
   await db.insert(users).values({id:1,email:'fixture@example.test',passwordHash:'fixture'});
   await db.insert(billingAccounts).values({userId:1,analysisCredits:100,ledgerOpeningBalance:100});
   const addModel=async(id:number,options:object={})=>createModelFixture(db,{name:`Model ${id}`,provider:'fixture',baseUrl:'http://127.0.0.1:1',apiKey:`synthetic-key-${id}`,modelName:`fixture-${id}`,...options});
@@ -70,7 +70,7 @@ async function main() {
   assert.equal((await resumeAnalysisJob(1,legacy.id)).status,409,'legacy jobs require explicit model selection');
   const rollback=await addJob();await client`create function fail_resume_fixture() returns trigger language plpgsql as $$begin raise exception 'synthetic audit failure'; end$$`;await client`create trigger fail_resume_fixture before insert on analysis_job_resumptions for each row execute function fail_resume_fixture()`;
   await assert.rejects(resumeAnalysisJob(1,rollback.id,selection));assert.equal((await db.select().from(history)).length,1);assert.equal((await db.select().from(jobs).where(eq(jobs.id,rollback.id)))[0].status,'failed','audit and version update roll back together');await client`drop trigger fail_resume_fixture on analysis_job_resumptions`;await client`drop function fail_resume_fixture()`;
-  await db.insert((await import('../../apps/web/lib/db/schema')).analysisJobLegacyConfigs).values({jobId:legacy.id,evidence:{quickModel:'unknown-old-quick',deepModel:'unknown-old-deep'}});
+  await db.insert((await import('../../packages/core/src/db/schema')).analysisJobLegacyConfigs).values({jobId:legacy.id,evidence:{quickModel:'unknown-old-quick',deepModel:'unknown-old-deep'}});
   assert.equal((await resumeAnalysisJob(1,legacy.id,selection)).status,200);
   const legacyHistory=await historyFor(1,legacy.id);
   assert.equal(legacyHistory[0].previousQuickModel,'unknown-old-quick');assert.equal(legacyHistory[0].previousDeepModel,'unknown-old-deep');

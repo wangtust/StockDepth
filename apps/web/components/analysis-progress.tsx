@@ -2,7 +2,7 @@
 
 import { memo, useMemo } from 'react';
 import { DeferredDetails } from '@/components/deferred-details';
-import { Bot, Database, ArrowDown, CheckCircle2, Clock3 } from 'lucide-react';
+import { Bot, Database, ArrowDown, CheckCircle2, Clock3, MessagesSquare } from 'lucide-react';
 import { MarkdownRenderer } from '@/components/markdown-renderer';
 import { parseProgress, parameterSummary, resultSummary, toolLabel } from '@/lib/analysis/progress-events';
 
@@ -12,21 +12,28 @@ export const AnalysisProgress = memo(function AnalysisProgress({ content, runnin
   const responseCount = turns.filter(t => t.text || t.tools.some(tool => tool.args)).length;
   const toolCount = turns.reduce((count, turn) => count + turn.tools.length, 0);
   return <div className="mx-auto w-full max-w-[1200px] min-w-0 space-y-5 [overflow-wrap:anywhere] [&_pre]:max-w-full [&_pre]:[overflow-wrap:normal] [&_table]:[overflow-wrap:normal]">
-    <header className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-5">
-      <h2 className="text-lg font-semibold text-slate-950">Interactions</h2>
-      <p className="mt-1 text-sm text-slate-600">Follow model queries, data retrieval and analysis. Expand entries to view source data and query parameters.</p>
-      <div className="mt-3 flex flex-wrap gap-2 text-xs text-emerald-800">
-        <span className="rounded-full bg-white px-3 py-1">{responseCount} model {responseCount === 1 ? 'response' : 'responses'}</span>
-        <span className="rounded-full bg-white px-3 py-1">{toolCount} tool {toolCount === 1 ? 'call' : 'calls'}</span>
-        <span className="rounded-full bg-white px-3 py-1">{running ? 'Analysis in progress' : 'Recorded interactions'}</span>
+    <header className="rounded-xl border border-emerald-100 bg-gradient-to-br from-emerald-50/80 to-teal-50/40 p-5">
+      <div className="flex items-center gap-2.5">
+        <span className="flex size-9 items-center justify-center rounded-lg bg-white text-emerald-600 shadow-sm ring-1 ring-emerald-100">
+          <MessagesSquare className="size-4.5" />
+        </span>
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight text-slate-950">Interactions</h2>
+          <p className="mt-0.5 text-sm text-slate-600">Follow model queries, data retrieval and analysis. Expand entries to view source data and query parameters.</p>
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2 text-xs text-emerald-800">
+        <span className="rounded-full bg-white px-3 py-1 shadow-sm ring-1 ring-emerald-100 tabular">{responseCount} model {responseCount === 1 ? 'response' : 'responses'}</span>
+        <span className="rounded-full bg-white px-3 py-1 shadow-sm ring-1 ring-emerald-100 tabular">{toolCount} tool {toolCount === 1 ? 'call' : 'calls'}</span>
+        <span className="rounded-full bg-white px-3 py-1 shadow-sm ring-1 ring-emerald-100">{running ? 'Analysis in progress' : 'Recorded interactions'}</span>
       </div>
     </header>
     <ol className="space-y-6">
       {turns.map((turn, index) => <li key={turn.id} className="relative min-w-0 pl-9 sm:pl-12">
         {index < turns.length - 1 && <div className="absolute bottom-[-24px] left-4 top-8 w-px bg-slate-200" />}
-        <div className="absolute left-0 top-0 flex size-8 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white">{index + 1}</div>
-        <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <div className="flex items-center gap-2 border-b border-slate-100 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-800">
+        <div className="absolute left-0 top-0 flex size-8 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white shadow-sm tabular">{index + 1}</div>
+        <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-soft">
+          <div className="flex items-center gap-2 border-b border-slate-100 bg-slate-50/80 px-4 py-3 text-sm font-medium text-slate-800">
             <Bot className="size-4 text-emerald-600" /><span>{turn.agent || (turn.tools.length ? 'Model queries data' : 'Model generates analysis')}{turn.model && <span className="mt-1 block text-xs font-normal text-slate-500">{turn.model}</span>}</span>
           </div>
           {turn.text && <div className="mx-auto max-w-[80ch] px-3 py-4 sm:px-5">
@@ -40,11 +47,11 @@ export const AnalysisProgress = memo(function AnalysisProgress({ content, runnin
               </div>
               {tool.args && <>
                 <p className="mt-2 [overflow-wrap:anywhere] text-xs leading-5 text-slate-600">{parameterSummary(tool.args)}</p>
-                <details className="mt-2 text-xs text-slate-500"><summary className="cursor-pointer">Query parameters</summary><pre className="mt-2 overflow-x-auto rounded bg-white p-3">{tool.args}</pre></details>
+                <details className="mt-2 text-xs text-slate-500"><summary className="cursor-pointer">Query parameters</summary><pre className="mt-2 overflow-x-auto rounded-lg bg-white p-3 ring-1 ring-slate-100">{tool.args}</pre></details>
               </>}
               {tool.result !== undefined && <div className="mt-3 border-t border-slate-200 pt-3">
                 <div className="mb-2 flex items-center gap-1 text-xs text-slate-500"><ArrowDown className="size-3" />Data source → Model · {resultSummary(tool.result)}</div>
-                <DeferredDetails summary={<span className="cursor-pointer text-xs font-medium text-blue-700">View returned data</span>}><div className="mt-3 max-h-96 overflow-auto rounded-lg bg-white p-3"><MarkdownRenderer content={tool.result} /></div></DeferredDetails>
+                <DeferredDetails summary={<span className="cursor-pointer text-xs font-medium text-blue-700">View returned data</span>}><div className="mt-3 max-h-96 overflow-auto rounded-lg bg-white p-3 ring-1 ring-slate-100"><MarkdownRenderer content={tool.result} /></div></DeferredDetails>
               </div>}
             </div>)}
           </div>}

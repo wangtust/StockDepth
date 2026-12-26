@@ -39,7 +39,7 @@ export function StatusBadge({
   );
 }
 
-export function formatAdminDate(value?: Date | null) {
+export function formatAdminDate(value?: Date | string | null) {
   if (!value) {
     return 'not set';
   }
@@ -49,10 +49,10 @@ export function formatAdminDate(value?: Date | null) {
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit'
-  }).format(value);
+  }).format(typeof value === 'string' ? new Date(value) : value);
 }
 
-export function formatAdminDateTime(value?: Date | null) {
+export function formatAdminDateTime(value?: Date | string | null) {
   if (!value) {
     return 'not set';
   }
@@ -63,15 +63,16 @@ export function formatAdminDateTime(value?: Date | null) {
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit'
-  }).format(value);
+  }).format(typeof value === 'string' ? new Date(value) : value);
 }
 
-export function formatElapsed(start?: Date | null, end: Date = new Date()) {
+export function formatElapsed(start?: Date | string | null, end: Date = new Date()) {
   if (!start) {
     return 'not started';
   }
 
-  const totalSeconds = Math.max(0, Math.floor((end.getTime() - start.getTime()) / 1000));
+  const startDate = typeof start === 'string' ? new Date(start) : start;
+  const totalSeconds = Math.max(0, Math.floor((end.getTime() - startDate.getTime()) / 1000));
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;

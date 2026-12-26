@@ -6,11 +6,10 @@ import { ModelEditForm, ModelSaveButton } from './model-edit-form';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { PageHeader } from '@/components/page-header';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
-import {
-  getModelConfigsForAdmin,
-  maskApiKey
-} from '@/lib/analysis/model-configs-server';
+import { backendJson } from '@/lib/backend/server-api';
 import { formatAdminDateTime, StatusBadge } from '@/app/admin/_components/admin-ui';
 
 export const dynamic = 'force-dynamic';
@@ -22,24 +21,23 @@ type PageProps = {
 export default async function AdminModelsPage({ searchParams }: PageProps) {
   await requirePlatformAdmin();
   const { saved, created } = await searchParams;
-  const configs = await getModelConfigsForAdmin();
+  const modelsData = await backendJson<{ configs: Array<Record<string, unknown> & { apiKeyMasked?: string }> }>('/api/admin/models');
+  const configs = (modelsData?.configs ?? []) as Array<Record<string, unknown> & { apiKeyMasked?: string; id: number; name: string; provider: string; modelName: string; quickEnabled: boolean; deepEnabled: boolean; isDefault: boolean; isActive: boolean; unavailableReason: string | null; unavailableAt: string | null; updatedAt: string; baseUrl: string; modelOptions: Record<string, string | number | boolean>; inputPrice: string | null; cachePrice: string | null; outputPrice: string | null; apiKey: string }>;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-950">Models</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Configure the models, endpoints, and prices available to users. Expand a model to edit it.
-        </p>
-      </div>
+      <PageHeader
+        title="Models"
+        description="Configure the models, endpoints, and prices available to users. Expand a model to edit it."
+      />
 
       {(saved === '1' || created === '1') && (
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
           {created === '1' ? 'Model config created successfully.' : 'Model config saved successfully.'}
         </div>
       )}
 
-      <Card className="rounded-md">
+      <Card>
         <CardHeader>
           <CardTitle>Add Model Config</CardTitle>
         </CardHeader>
@@ -62,15 +60,15 @@ export default async function AdminModelsPage({ searchParams }: PageProps) {
                 </span>
                 <span className="flex gap-2">
                   {config.isDefault && <StatusBadge status="default" />}
-                  {config.unavailableReason === 'quota_exhausted' ? <span className="rounded-md bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800">Insufficient quota · Unavailable</span> : <StatusBadge status={config.isActive ? 'active' : 'disabled'} />}
+                  {config.unavailableReason === 'quota_exhausted' ? <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800">Insufficient quota · Unavailable</span> : <StatusBadge status={config.isActive ? 'active' : 'disabled'} />}
                 </span>
               </span>
             }>
-                {config.unavailableReason === 'quota_exhausted' && <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 p-3"><ModelAvailabilityButton configId={config.id} />{config.unavailableAt && <p className="mt-2 text-xs text-amber-800">Marked unavailable: {formatAdminDateTime(config.unavailableAt)}</p>}</div>}
+                {config.unavailableReason === 'quota_exhausted' && <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3"><ModelAvailabilityButton configId={config.id} />{config.unavailableAt && <p className="mt-2 text-xs text-amber-800">Marked unavailable: {formatAdminDateTime(config.unavailableAt)}</p>}</div>}
                 <ModelConfigForm
                   config={{
                     ...config,
-                    apiKeyLabel: maskApiKey(config.apiKey),
+                    apiKeyLabel: config.apiKeyMasked || 'not set',
                     updatedAtLabel: formatAdminDateTime(config.updatedAt)
                   }}
                 />
@@ -114,17 +112,17 @@ function ModelConfigForm({
         <Field label="Name" name="name" defaultValue={config?.name} required />
         <label className="block space-y-2 text-sm">
           <span>Provider</span>
-          <select name="provider" defaultValue={config?.provider || 'qwen'} required className="w-full rounded-md border border-slate-200 px-3 py-2">
+          <Select name="provider" defaultValue={config?.provider || 'qwen'} required>
             {config && !['openai', 'openai-compatible', 'anthropic', 'google', 'azure', 'xai', 'deepseek', 'qwen', 'qwen-us', 'qwen-cn', 'glm', 'glm-cn', 'minimax', 'minimax-cn', 'openrouter', 'ollama'].includes(config.provider) && (
               <option value={config.provider} disabled>{config.provider} (unsupported; select another provider)</option>
             )}
             {['openai', 'openai-compatible', 'anthropic', 'google', 'azure', 'xai', 'deepseek', 'qwen', 'qwen-us', 'qwen-cn', 'glm', 'glm-cn', 'minimax', 'minimax-cn', 'openrouter', 'ollama'].map((provider) => (
               <option key={provider} value={provider}>{provider}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <p className="text-xs text-slate-500">For OpenAI-compatible endpoints, select openai-compatible and enter the provider name in Name.</p>
-        <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm"><label className="flex items-center gap-2"><input type="checkbox" name="quickEnabled" defaultChecked={config?.quickEnabled ?? true} />Available for Quick</label><label className="flex items-center gap-2"><input type="checkbox" name="deepEnabled" defaultChecked={config?.deepEnabled ?? true} />Available for Deep</label></div>
+        <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm"><label className="flex items-center gap-2"><input type="checkbox" name="quickEnabled" defaultChecked={config?.quickEnabled ?? true} className="size-4 rounded border-slate-300 accent-emerald-600" />Available for Quick</label><label className="flex items-center gap-2"><input type="checkbox" name="deepEnabled" defaultChecked={config?.deepEnabled ?? true} className="size-4 rounded border-slate-300 accent-emerald-600" />Available for Deep</label></div>
         <Field
           label="Base URL"
           name="baseUrl"
@@ -143,10 +141,10 @@ function ModelConfigForm({
           required={requireApiKey}
         />
         <Field label="Model name (API identifier)" name="modelName" defaultValue={config?.modelName} placeholder="For example, hy3 or glm-5.3" required />
-        <label className="block space-y-2 text-sm lg:col-span-2"><span>Advanced model options (optional)</span><textarea name="modelOptions" defaultValue={JSON.stringify(Object.fromEntries(Object.entries(config?.modelOptions ?? {}).filter(([key]) => !['requests_per_minute', 'request_concurrency'].includes(key))), null, 2)} className="min-h-24 w-full rounded-md border border-slate-200 p-3 font-mono text-xs" placeholder={'For example, {"reasoning_effort":"high","max_tokens":4096}'} /><span className="block text-xs text-slate-500">Supported options: temperature, top_p, max_tokens, timeout, max_retries, reasoning_effort, thinking_level, effort, and seed. The system manages request frequency and concurrency automatically.</span></label>
+        <label className="block space-y-2 text-sm lg:col-span-2"><span>Advanced model options (optional)</span><textarea name="modelOptions" defaultValue={JSON.stringify(Object.fromEntries(Object.entries(config?.modelOptions ?? {}).filter(([key]) => !['requests_per_minute', 'request_concurrency'].includes(key))), null, 2)} className="min-h-24 w-full rounded-lg border border-input bg-card p-3 font-mono text-xs shadow-xs transition-[color,box-shadow,border-color] outline-none hover:border-slate-300 focus-visible:border-emerald-500 focus-visible:ring-[3px] focus-visible:ring-emerald-500/25" placeholder={'For example, {"reasoning_effort":"high","max_tokens":4096}'} /><span className="block text-xs text-slate-500">Supported options: temperature, top_p, max_tokens, timeout, max_retries, reasoning_effort, thinking_level, effort, and seed. The system manages request frequency and concurrency automatically.</span></label>
       </div>
 
-      <fieldset className="rounded-md border border-slate-200 p-4">
+      <fieldset className="rounded-xl border border-slate-200 p-4">
         <legend className="px-2 text-sm font-medium">Model pricing (CNY per million tokens)</legend>
         <p className="mb-3 text-xs text-slate-500">Fill in all prices or leave them all blank. Use 0 for free usage. Price changes do not affect previously recorded calls.</p>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -157,7 +155,7 @@ function ModelConfigForm({
       </fieldset>
 
       {config?.updatedAtLabel && (
-        <p className="text-xs text-slate-500">Last updated {config.updatedAtLabel}</p>
+        <p className="text-xs text-slate-500 tabular">Last updated {config.updatedAtLabel}</p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -167,7 +165,7 @@ function ModelConfigForm({
               type="checkbox"
               name="isDefault"
               defaultChecked={config?.isDefault ?? !config}
-              className="h-4 w-4 rounded border-slate-300"
+              className="size-4 rounded border-slate-300 accent-emerald-600"
             />
             Default
           </label>
@@ -176,12 +174,12 @@ function ModelConfigForm({
               type="checkbox"
               name="isActive"
               defaultChecked={config?.isActive ?? true}
-              className="h-4 w-4 rounded border-slate-300"
+              className="size-4 rounded border-slate-300 accent-emerald-600"
             />
             Active
           </label>
         </div>
-        {config ? <ModelSaveButton /> : <Button type="submit">Test and add model</Button>}
+        {config ? <ModelSaveButton /> : <Button type="submit" variant="brand" className="rounded-lg">Test and add model</Button>}
       </div>
     </>
   );

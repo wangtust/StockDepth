@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { db } from '@/lib/db/drizzle';
-import { resumeAnalysisJobInTransaction } from '@/lib/analysis/resume-job';
+import { db } from '@core/db/drizzle';
+import { resumeAnalysisJobInTransaction } from '@core/analysis/resume-job';
 
 const intervalMs = 8 * 60 * 60 * 1000;
 export const nextRetryTime = (now: Date) => new Date((Math.floor(now.getTime() / intervalMs) + 1) * intervalMs);

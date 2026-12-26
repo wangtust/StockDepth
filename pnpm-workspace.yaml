@@ -1,6 +1,8 @@
 packages:
   - apps/web
   - apps/workers
+  - apps/backend
+  - packages/core
 allowBuilds:
   '@tailwindcss/oxide': true
   esbuild: true
@@ -10,3 +12,5 @@ allowBuilds:
 overrides:
   sharp: 0.35.5
   postcss: 8.5.29
+  # High-severity tar advisories reached via @tailwindcss/oxide; verified by web build.
+  tar: 8.2.1

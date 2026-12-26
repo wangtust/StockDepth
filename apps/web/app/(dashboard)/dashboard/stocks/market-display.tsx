@@ -60,11 +60,22 @@ export function marketTime(value: string | null | undefined, timezone = 'UTC'): 
   } catch { return marketTime(value, 'UTC'); }
 }
 export function QuoteDisplay({ quote, timezone = 'UTC' }: { quote?: Quote | null; timezone?: string }) {
-  if (!quote) return <p>Missing quote — valuation unavailable</p>;
+  if (!quote) return <p className="text-slate-500">Missing quote — valuation unavailable</p>;
+  const issue = quoteIssue(quote);
+  // Display trims stored numeric scale; valuation math keeps the raw string.
+  const price = /^-?\d+(\.\d+)?$/.test(quote.price)
+    ? Number(quote.price).toLocaleString('en-US', { maximumFractionDigits: 6 })
+    : quote.price;
   return <div className="space-y-1 text-sm">
-    <p>{quote.currency} {quote.price} · {quoteIssue(quote) || 'Fresh quote'} · {quote.priceType}</p>
-    <p>Source: {quote.source}</p>
-    <p>Quoted: {marketTime(quote.quotedAt, timezone)}</p>
-    <p>Fetched: {marketTime(quote.fetchedAt, timezone)}</p>
+    <p className="flex flex-wrap items-center gap-1.5">
+      <span className="font-medium text-slate-950 tabular">{quote.currency} {price}</span>
+      <span className={issue ? 'rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700 ring-1 ring-amber-100' : 'rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700 ring-1 ring-emerald-100'}>
+        {issue || 'Fresh quote'}
+      </span>
+      <span className="text-xs text-slate-400">{quote.priceType}</span>
+    </p>
+    <p className="text-xs text-slate-500">Source: {quote.source}</p>
+    <p className="text-xs text-slate-500 tabular">Quoted: {marketTime(quote.quotedAt, timezone)}</p>
+    <p className="text-xs text-slate-500 tabular">Fetched: {marketTime(quote.fetchedAt, timezone)}</p>
   </div>;
 }

@@ -589,6 +589,6 @@ async function main() {
 }
 
 if (basename(process.argv[1] || '') === 'analysis-worker.ts') main().catch((error) => {
-  console.error('Analysis worker stopped:', error instanceof Error ? error.name : 'Error');
+  console.error('Analysis worker stopped:', error instanceof Error ? `${error.name}: ${error.message}\n${error.stack}` : String(error));
   process.exit(1);
 });

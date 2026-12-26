@@ -28,6 +28,7 @@ jobs:
       - uses: ./.github/actions/setup-ci
       - run: pnpm --dir apps/web exec tsc --noEmit --incremental false
       - run: pnpm --dir apps/workers exec tsc --noEmit --incremental false
+      - run: pnpm --dir apps/backend exec tsc --noEmit
   python:
     name: Python offline tests
     runs-on: ubuntu-latest

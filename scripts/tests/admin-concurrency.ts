@@ -1,8 +1,8 @@
 // Isolated schema; admission only. No runner, provider request or user credit change.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {config} from '../../apps/web/node_modules/dotenv';
-import postgres from '../../apps/web/node_modules/postgres';
+import {config} from '../../packages/core/node_modules/dotenv';
+import postgres from '../../packages/core/node_modules/postgres';
 config({path:'.env'});
 async function main() {
  const admin=postgres(process.env.POSTGRES_URL!,{max:1}), schema=`concurrency_test_${randomUUID().replaceAll('-','')}`;
@@ -12,11 +12,11 @@ async function main() {
   await admin`create table ${admin(schema)}.analysis_jobs (like public.analysis_jobs including all)`;
   const url=new URL(process.env.POSTGRES_URL!);url.searchParams.set('search_path',schema);process.env.POSTGRES_URL=url.toString();
   process.env.ANALYSIS_PROVIDER_CONCURRENCY='1';process.env.ANALYSIS_WORKER_MAX_CONCURRENCY='1';
-  const database=await import('../../apps/web/lib/db/drizzle');client=database.client;const {db}=database;
+  const database=await import('../../packages/core/src/db/drizzle');client=database.client;const {db}=database;
   assert.equal((await client`select current_schema() as name`)[0].name,schema);
-  const {analysisJobs}=await import('../../apps/web/lib/db/schema');
+  const {analysisJobs}=await import('../../packages/core/src/db/schema');
   const {claimAnalysis,renewAnalysis,LostOwnershipError}=await import('../../apps/workers/src/analysis-ownership');
-  const {eq,sql}=await import('../../apps/web/node_modules/drizzle-orm');
+  const {eq,sql}=await import('../../packages/core/node_modules/drizzle-orm');
   let id=1;
   const snapshot=JSON.stringify({provider:'fixture',baseUrl:'http://127.0.0.1:1',modelOptions:{request_concurrency:1}});
   async function add(userId:number,status='queued') {return (await db.insert(analysisJobs).values({id:id++,userId,runId:randomUUID(),ticker:'MOCK',tradeDate:'2026-10-15',analysts:'[]',status,quickConfigSnapshot:snapshot,deepConfigSnapshot:snapshot}).returning())[0];}

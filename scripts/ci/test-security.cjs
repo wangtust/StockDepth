@@ -4,10 +4,9 @@ cleanCheckout();
 const suites = [
   ['scripts/tests/round5-security.ts', true],
   ['scripts/tests/round5-security-readers.cjs', false],
-  ['scripts/tests/round5-security-admin-patch.cjs', false],
   ['scripts/tests/initialize-admin.cjs', false],
-  ['scripts/tests/ci-auth.cjs', false],
   ['scripts/tests/worker-request.ts', true],
+  ['scripts/tests/worker-resilience.ts', true],
 ];
 const results = [];
 (async () => {

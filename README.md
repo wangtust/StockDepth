@@ -6,7 +6,7 @@ The interface is in English. New analysis reports default to English; users can 
 
 ## Screenshots
 
-Captured from the running application. The analysis and portfolio screenshots show a signed-in account before creating jobs or a portfolio.
+Captured from the running application. The analysis screenshot shows a signed-in account with a sample analysis queue; the portfolio screenshot shows a fresh workspace before creating a portfolio.
 
 ### Research workspace
 
@@ -28,11 +28,15 @@ Manage a paper portfolio, watchlist, positions, AI analysis runs, and simulated 
 
 | Service | Directory | Responsibility |
 | --- | --- | --- |
-| Web | `apps/web` | Next.js interface, authentication, reports, administration, and payments |
+| Web (frontend) | `apps/web` | Next.js interface, reports, administration; proxies `/api/*` to the backend and enforces sessions |
+| Backend API | `apps/backend` | REST API, sessions, admin mutations, payments; owns all database writes |
+| Core domain | `packages/core` | Drizzle schema/client and domain logic shared by backend and workers |
 | Analysis API | `apps/api` | Adapted TradingAgents analysis, model calls, data tools, and checkpoints |
 | Analysis worker | `apps/workers` | Claims database jobs, calls the API, and stores results |
 | Paper trading worker | `apps/workers` | Processes simulated trading tasks and decisions |
 | Market worker | `apps/workers` | Synchronizes instrument identities, quotes, and daily prices |
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the service split, request paths, authentication model, and environment matrix.
 
 PostgreSQL stores users, models, jobs, reports, and paper trading records, and serves as the persistent job queue. All services read the root `.env` and are managed through `bin/stockdepth`. Analysis files and checkpoints default to `~/.stockdepth`.
 
@@ -143,6 +147,7 @@ python3.11 scripts/ci/env-install.py --venv /tmp/stockdepth-ci-venv
 node scripts/ci/test-frontend.cjs --install-browser --with-deps
 pnpm --dir apps/web exec tsc --noEmit --incremental false
 pnpm --dir apps/workers exec tsc --noEmit --incremental false
+pnpm --dir apps/backend exec tsc --noEmit --incremental false
 /tmp/stockdepth-ci-venv/bin/python scripts/ci/test-python.py
 node scripts/ci/test-frontend.cjs
 node scripts/ci/test-security.cjs

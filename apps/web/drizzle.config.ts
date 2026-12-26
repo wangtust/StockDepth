@@ -4,7 +4,9 @@ import dotenv from 'dotenv';
 dotenv.config({ path: '../../.env' });
 
 export default {
-  schema: './lib/db/schema.ts',
+  // The schema lives in the shared domain layer; migrations stay in this
+  // package's lib/db/migrations and are applied by scripts/initialize-database.cjs.
+  schema: '../../packages/core/src/db/schema.ts',
   out: './lib/db/migrations',
   dialect: 'postgresql',
   dbCredentials: {

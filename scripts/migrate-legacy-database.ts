@@ -5,9 +5,9 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {createHash,randomUUID} from 'node:crypto';
-import postgres from '../apps/web/node_modules/postgres';
-import {config} from '../apps/web/node_modules/dotenv';
-import {decryptModelKey,encryptModelKey} from '../apps/web/lib/security/model-key';
+import postgres from '../packages/core/node_modules/postgres';
+import {config} from '../packages/core/node_modules/dotenv';
+import {decryptModelKey,encryptModelKey} from '../packages/core/src/security/model-key';
 
 config({path:'.env',quiet:true});
 type Row = Record<string,any>;

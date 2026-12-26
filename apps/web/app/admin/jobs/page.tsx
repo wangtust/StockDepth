@@ -1,14 +1,15 @@
 import { ErrorPresentation } from '@/components/error-presentation';
 import { LiveAnalysisRefresh } from '@/components/live-analysis-refresh';
-import { AnalysisUsage } from '@/components/analysis-usage';
+import { AnalysisUsage, type UsageJob } from '@/components/analysis-usage';
 import Link from 'next/link';
-import { and, desc, eq, ilike, lt, or, sql } from 'drizzle-orm';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { PageHeader } from '@/components/page-header';
+import { Search } from 'lucide-react';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
-import { db } from '@/lib/db/drizzle';
-import { analysisJobs, users } from '@/lib/db/schema';
+import { backendJson } from '@/lib/backend/server-api';
 import { cancelAnalysisJob, retryAnalysisJob } from '@/app/admin/actions';
 import {
   formatAdminDate,
@@ -43,52 +44,21 @@ export default async function AdminJobsPage({ searchParams }: PageProps) {
   const cursor = before && /^[1-9]\d*$/.test(before) && Number.isSafeInteger(Number(before))
     && Number(before) <= 2147483647 ? Number(before) : undefined;
   const pageSize = 50;
-  const whereParts = [];
-  if (cursor) whereParts.push(lt(analysisJobs.id, cursor));
-  if (statusFilter !== 'all') {
-    whereParts.push(eq(analysisJobs.status, statusFilter));
-  }
-  if (query) {
-    whereParts.push(
-      or(
-        ilike(analysisJobs.ticker, `%${query}%`),
-        ilike(users.email, `%${query}%`)
-      )
-    );
-  }
 
-  const pageRows = await db
-    .select({
-      costTotal: sql<string | null>`costs.cost_total`,
-      costComplete: sql<boolean>`coalesce(costs.cost_complete, false)`,
-      id: analysisJobs.id,
-      ticker: analysisJobs.ticker,
-      tradeDate: analysisJobs.tradeDate,
-      status: analysisJobs.status,
-      hiddenAt: analysisJobs.hiddenAt,
-      externalStatus: analysisJobs.externalStatus,
-      externalPid: analysisJobs.externalPid,
-      errorMessage: analysisJobs.errorMessage,
-      createdAt: analysisJobs.createdAt,
-      inputTokens: analysisJobs.inputTokens,
-      outputTokens: analysisJobs.outputTokens,
-      totalTokens: analysisJobs.totalTokens,
-      tokenUsageComplete: analysisJobs.tokenUsageComplete,
-      startedAt: analysisJobs.startedAt,
-      completedAt: analysisJobs.completedAt,
-      userEmail: users.email
-    })
-    .from(analysisJobs)
-    .leftJoin(users, eq(analysisJobs.userId, users.id))
-    .leftJoin(sql`lateral (
-      select sum(estimated_cost)::text as cost_total, bool_and(cost_complete) as cost_complete
-      from analysis_model_calls where job_id = ${analysisJobs.id}
-    ) costs`, sql`true`)
-    .where(whereParts.length ? and(...whereParts) : undefined)
-    .orderBy(desc(analysisJobs.id))
-    .limit(pageSize + 1);
-  const rows = pageRows.slice(0, pageSize);
-  const nextCursor = pageRows.length > pageSize ? rows.at(-1)?.id : undefined;
+  type AdminJobRow = {
+    costTotal: string | null; costComplete: boolean; id: number; ticker: string; tradeDate: string;
+    status: string; hiddenAt: string | null; externalStatus: string | null; externalPid: number | null;
+    errorMessage: string | null; createdAt: Date; inputTokens: number | null; outputTokens: number | null;
+    totalTokens: number | null; tokenUsageComplete: boolean; startedAt: string | null; completedAt: string | null;
+    userEmail: string | null;
+  };
+  const jobsParams = new URLSearchParams();
+  if (statusFilter !== 'all') jobsParams.set('status', statusFilter);
+  if (query) jobsParams.set('q', query);
+  if (cursor) jobsParams.set('before', String(cursor));
+  const jobsData = await backendJson<{ rows: AdminJobRow[]; nextCursor: number | null }>(`/api/admin/jobs?${jobsParams}`);
+  const rows = jobsData?.rows ?? [];
+  const nextCursor = jobsData?.nextCursor ?? undefined;
   function pageHref(next?: number) {
     const params = new URLSearchParams({ status: statusFilter, q: query });
     if (next) params.set('before', String(next));
@@ -98,62 +68,62 @@ export default async function AdminJobsPage({ searchParams }: PageProps) {
   return (
     <div className="space-y-6">
       <LiveAnalysisRefresh enabled={rows.some(job => ['running', 'queued'].includes(job.status))} />
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-950">Analysis Jobs</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Inspect queue state, retry failures, and cancel queued or running jobs.
-          </p>
-        </div>
+      <PageHeader
+        title="Analysis Jobs"
+        description="Inspect queue state, retry failures, and cancel queued or running jobs."
+      >
         <form className="flex flex-wrap gap-2" action="/admin/jobs">
-          <select
+          <Select
             name="status"
             defaultValue={statusFilter}
-            className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm"
+            className="h-9 w-auto min-w-[120px]"
           >
             {statusOptions.map((option) => (
               <option key={option} value={option}>
                 {option}
               </option>
             ))}
-          </select>
-          <Input name="q" placeholder="Ticker or user" defaultValue={query} />
-          <Button type="submit" variant="outline">
+          </Select>
+          <div className="relative">
+            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+            <Input name="q" placeholder="Ticker or user" defaultValue={query} className="w-52 pl-9" />
+          </div>
+          <Button type="submit" variant="outline" className="rounded-lg">
             Filter
           </Button>
         </form>
-      </div>
+      </PageHeader>
 
       <div className="flex gap-2">
-        {cursor && <Button asChild variant="outline"><Link href={pageHref()}>Newest</Link></Button>}
-        {nextCursor && <Button asChild variant="outline"><Link href={pageHref(nextCursor)}>Older jobs</Link></Button>}
+        {cursor && <Button asChild variant="outline" className="rounded-lg"><Link href={pageHref()}>Newest</Link></Button>}
+        {nextCursor && <Button asChild variant="outline" className="rounded-lg"><Link href={pageHref(nextCursor)}>Older jobs</Link></Button>}
       </div>
-      <Card className="rounded-md">
+      <Card>
         <CardHeader>
           <CardTitle>Jobs</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1050px] text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+              <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
-                  <th className="py-3 pr-4">Job</th>
-                  <th className="py-3 pr-4">Owner</th>
-                  <th className="py-3 pr-4">Status</th>
-                  <th className="py-3 pr-4">Timing</th>
-                  <th className="py-3 pr-4">Error</th>
-                  <th className="py-3 pr-4">Actions</th>
+                  <th className="py-3 pr-4 font-medium">Job</th>
+                  <th className="py-3 pr-4 font-medium">Owner</th>
+                  <th className="py-3 pr-4 font-medium">Status</th>
+                  <th className="py-3 pr-4 font-medium">Timing</th>
+                  <th className="py-3 pr-4 font-medium">Error</th>
+                  <th className="py-3 pr-4 font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rows.map((job) => (
-                  <tr key={job.id}>
+                  <tr key={job.id} className="transition-colors hover:bg-slate-50/70">
                     <td className="py-3 pr-4">
-                      <div className="font-medium text-slate-950">
+                      <div className="font-medium text-slate-950 tabular">
                         #{job.id} {job.ticker}
                       </div>
-                      <div className="text-xs text-slate-500">{job.tradeDate}</div>
-                      <Button asChild size="sm" variant="outline" className="mt-2">
+                      <div className="text-xs text-slate-500 tabular">{job.tradeDate}</div>
+                      <Button asChild size="sm" variant="outline" className="mt-2 rounded-lg">
                         <Link href={`/admin/jobs/${job.id}`}>View Report</Link>
                       </Button>
                     </td>
@@ -168,13 +138,13 @@ export default async function AdminJobsPage({ searchParams }: PageProps) {
                         {job.externalPid ? ` · pid ${job.externalPid}` : ''}
                       </div>
                     </td>
-                    <td className="py-3 pr-4 text-xs text-slate-600">
+                    <td className="py-3 pr-4 text-xs text-slate-600 tabular">
                       <div>Created {formatAdminDateTime(job.createdAt)}</div>
                       {job.startedAt && <div>Started {formatAdminDate(job.startedAt)}</div>}
                       {job.completedAt && (
                         <div>Completed {formatAdminDate(job.completedAt)}</div>
                       )}
-                      <AnalysisUsage showDiagnostics job={job} compact />
+                      <AnalysisUsage showDiagnostics job={job as unknown as UsageJob} compact />
                       <div className="mt-1">Cost {job.costTotal != null ? `¥${job.costTotal}` : 'Unknown'}{(!job.costComplete || !job.tokenUsageComplete) && ' · Incomplete statistics'}</div>
                     </td>
                     <td className="max-w-[320px] py-3 pr-4">
@@ -187,7 +157,7 @@ export default async function AdminJobsPage({ searchParams }: PageProps) {
                         {job.status === 'failed' && (
                           <form action={retryAnalysisJobAction}>
                             <input type="hidden" name="jobId" value={job.id} />
-                            <Button type="submit" size="sm" variant="outline">
+                            <Button type="submit" size="sm" variant="outline" className="rounded-lg">
                               Retry
                             </Button>
                           </form>
@@ -195,7 +165,7 @@ export default async function AdminJobsPage({ searchParams }: PageProps) {
                         {['queued', 'running'].includes(job.status) && (
                           <form action={cancelAnalysisJobAction}>
                             <input type="hidden" name="jobId" value={job.id} />
-                            <Button type="submit" size="sm" variant="destructive">
+                            <Button type="submit" size="sm" variant="destructive" className="rounded-lg">
                               Cancel
                             </Button>
                           </form>

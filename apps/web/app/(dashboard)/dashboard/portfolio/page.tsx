@@ -12,7 +12,9 @@ import {
   Plus,
   RefreshCcw,
   Star,
-  Trash2
+  Trash2,
+  TrendingUp,
+  Wallet
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,11 +25,13 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
+import { PageHeader } from '@/components/page-header';
 import {
   getDepthCreditCostFromConfig,
   getDepthLabel,
   normalizePricingConfig
-} from '@/lib/analysis/pricing';
+} from '@core/analysis/pricing';
 import { cn } from '@/lib/utils';
 import useSWR from 'swr';
 import { QuoteDisplay, centsUnits, exactMoney, positionValue, type ValuedPosition } from '../stocks/market-display';
@@ -452,9 +456,9 @@ export default function PortfolioPage() {
   if (!data) {
     return (
       <section className="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
-        <h1 className="text-xl font-semibold text-slate-950">Paper Portfolio</h1>
+        <PageHeader title="Paper Portfolio" className="mb-6" />
         {loading ? <p role="status">Loading portfolio…</p> : <p role="alert">{visibleError || 'Portfolio data is unavailable.'}</p>}
-        <Button variant="outline" disabled={loading} onClick={async () => {
+        <Button variant="outline" className="mt-4 rounded-lg" disabled={loading} onClick={async () => {
           setError('');
           try { await loadPaper(); } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
         }}>Refresh</Button>
@@ -465,17 +469,12 @@ export default function PortfolioPage() {
   return (
     <section className="min-w-0 flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto flex w-full max-w-[2400px] flex-col gap-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight text-slate-950 lg:text-2xl">
-              Paper Portfolio
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Track watchlist names, place simulated trades, and queue AI analysis.
-            </p>
-          </div>
+        <PageHeader
+          title="Paper Portfolio"
+          description="Track watchlist names, place simulated trades, and queue AI analysis."
+        >
           <Button
-            className="w-full rounded-md sm:w-auto"
+            className="w-full rounded-lg sm:w-auto"
             variant="outline"
             onClick={async () => {
               setError('');
@@ -487,13 +486,13 @@ export default function PortfolioPage() {
             }}
             disabled={loading || Boolean(busy)}
           >
-            <RefreshCcw className="h-4 w-4" />
+            <RefreshCcw className={cn('h-4 w-4', (loading || Boolean(busy)) && 'animate-spin')} />
             Refresh
           </Button>
-        </div>
+        </PageHeader>
 
         {visibleError && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {visibleError}
           </div>
         )}
@@ -507,7 +506,7 @@ export default function PortfolioPage() {
           <MetricCard
             title="Cash"
             value={portfolio ? formatMoney(portfolio.cashCents, currency) : '-'}
-            icon={<ArrowDownToLine className="h-5 w-5 text-emerald-700" />}
+            icon={<Wallet className="h-5 w-5 text-emerald-700" />}
           />
           <MetricCard
             title="Positions"
@@ -518,13 +517,13 @@ export default function PortfolioPage() {
             title="Paper P&L"
             value={totalPnl !== null ? exactMoney(totalPnl, currency) : portfolio ? 'Incomplete' : '-'}
             valueClassName={totalPnl === null ? undefined : totalPnl >= 0n ? 'text-emerald-700' : 'text-red-700'}
-            icon={<ArrowUpFromLine className="h-5 w-5 text-blue-700" />}
+            icon={<TrendingUp className="h-5 w-5 text-blue-700" />}
           />
         </div>
 
-        <p className="text-sm text-slate-600">Market value and unrealized P&amp;L require verified fresh ordinary quotes in {currency}. Missing, stale, future or different-currency quotes make totals incomplete; no FX conversion. Cash, cost and realized P&amp;L retain their original meanings. Quote timestamps below use UTC.</p>
+        <p className="text-sm leading-6 text-slate-600">Market value and unrealized P&amp;L require verified fresh ordinary quotes in {currency}. Missing, stale, future or different-currency quotes make totals incomplete; no FX conversion. Cash, cost and realized P&amp;L retain their original meanings. Quote timestamps below use UTC.</p>
         {portfolio && (
-          <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm">
+          <div className="rounded-xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-soft">
             <label
               htmlFor="autoTradeEnabled"
               className="flex cursor-pointer items-start gap-3"
@@ -532,7 +531,7 @@ export default function PortfolioPage() {
               <input
                 id="autoTradeEnabled"
                 checked={portfolio.autoTradeEnabled}
-                className="mt-1 h-4 w-4 rounded border-slate-300"
+                className="mt-1 size-4 rounded border-slate-300 accent-emerald-600"
                 disabled={busy === 'auto-trade'}
                 onChange={(event) => handleToggleAutoTrade(event.target.checked)}
                 type="checkbox"
@@ -552,9 +551,14 @@ export default function PortfolioPage() {
         <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
           <div className="min-w-0 space-y-5 xl:sticky xl:top-6 xl:self-start">
             {!portfolio && (
-              <Card className="rounded-lg border-slate-200 py-5 shadow-sm">
+              <Card className="py-5">
                 <CardHeader className="px-5">
-                  <CardTitle className="text-base">Create Portfolio</CardTitle>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <span className="flex size-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                      <Plus className="h-4 w-4" />
+                    </span>
+                    Create Portfolio
+                  </CardTitle>
                 </CardHeader>
                 <CardContent className="px-5">
                   <form className="space-y-4" onSubmit={handleCreatePortfolio}>
@@ -567,6 +571,7 @@ export default function PortfolioPage() {
                         value={portfolioName}
                         onChange={(event) => setPortfolioName(event.target.value)}
                         required
+                        className="h-10"
                       />
                     </div>
                     <div>
@@ -579,10 +584,12 @@ export default function PortfolioPage() {
                         value={initialCash}
                         onChange={(event) => setInitialCash(event.target.value)}
                         required
+                        className="h-10"
                       />
                     </div>
                     <Button
-                      className="w-full rounded-md"
+                      className="h-10 w-full rounded-lg font-semibold"
+                      variant="brand"
                       disabled={busy === 'portfolio'}
                       type="submit"
                     >
@@ -598,9 +605,14 @@ export default function PortfolioPage() {
               </Card>
             )}
 
-            <Card className="rounded-lg border-slate-200 py-5 shadow-sm">
+            <Card className="py-5">
               <CardHeader className="px-5">
-                <CardTitle className="text-base">Watchlist</CardTitle>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <span className="flex size-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                    <Star className="h-4 w-4" />
+                  </span>
+                  Watchlist
+                </CardTitle>
               </CardHeader>
               <CardContent className="px-5">
                 <form className="space-y-3" onSubmit={handleAddWatchlist}>
@@ -617,6 +629,7 @@ export default function PortfolioPage() {
                         }
                         placeholder="AAPL"
                         required
+                        className="uppercase"
                       />
                     </div>
                     <div>
@@ -632,7 +645,7 @@ export default function PortfolioPage() {
                     </div>
                   </div>
                   <Button
-                    className="w-full rounded-md"
+                    className="w-full rounded-lg"
                     disabled={busy === 'watchlist'}
                     type="submit"
                     variant="outline"
@@ -646,16 +659,21 @@ export default function PortfolioPage() {
                   </Button>
                 </form>
 
-                <div className="mt-4 space-y-2">
+                <div className="scrollbar-slim mt-4 max-h-[320px] space-y-2 overflow-auto pr-1">
                   {payload.watchlist.map((item) => (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between gap-3 rounded-md border border-slate-200 bg-white px-3 py-2"
+                      className={cn(
+                        'flex items-center justify-between gap-3 rounded-lg border px-3 py-2 transition-colors',
+                        selectedWatchlistIds.includes(item.id)
+                          ? 'border-emerald-300 bg-emerald-50/50'
+                          : 'border-slate-200 bg-white hover:border-slate-300'
+                      )}
                     >
                       <input
                         aria-label={`Select ${item.ticker} for analysis`}
                         checked={selectedWatchlistIds.includes(item.id)}
-                        className="h-4 w-4 rounded border-slate-300"
+                        className="size-4 rounded border-slate-300 accent-emerald-600"
                         onChange={() => toggleWatchlistItem(item.id)}
                         type="checkbox"
                       />
@@ -673,7 +691,7 @@ export default function PortfolioPage() {
                       </button>
                       <Button
                         aria-label={`Remove ${item.ticker}`}
-                        className="size-8 rounded-md"
+                        className="size-8 rounded-lg"
                         disabled={busy === `watchlist-${item.id}`}
                         onClick={() => handleRemoveWatchlist(item.id)}
                         size="icon"
@@ -689,7 +707,7 @@ export default function PortfolioPage() {
                     </div>
                   ))}
                   {!payload.watchlist.length && (
-                    <p className="rounded-md border border-dashed border-slate-200 bg-white/60 px-3 py-4 text-sm text-muted-foreground">
+                    <p className="rounded-lg border border-dashed border-slate-200 bg-white/60 px-3 py-4 text-sm text-muted-foreground">
                       Add stocks you want to follow.
                     </p>
                   )}
@@ -697,9 +715,14 @@ export default function PortfolioPage() {
               </CardContent>
             </Card>
 
-            <Card className="rounded-lg border-slate-200 py-5 shadow-sm">
+            <Card className="py-5">
               <CardHeader className="px-5">
-                <CardTitle className="text-base">AI Analysis</CardTitle>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <span className="flex size-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+                    <Brain className="h-4 w-4" />
+                  </span>
+                  AI Analysis
+                </CardTitle>
               </CardHeader>
               <CardContent className="px-5">
                 <form className="space-y-4" onSubmit={handleAnalyzeSelected}>
@@ -708,41 +731,40 @@ export default function PortfolioPage() {
                       <Label htmlFor="analysisDepth" className="mb-2">
                         Depth
                       </Label>
-                      <select
+                      <Select
                         id="analysisDepth"
-                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                         value={analysisDepth}
                         onChange={(event) => setAnalysisDepth(Number(event.target.value))}
                       >
                         <option value={1}>Shallow</option>
                         <option value={3}>Medium</option>
                         <option value={5}>Deep</option>
-                      </select>
+                      </Select>
                     </div>
                     <div>
                       <Label className="mb-2">Credits</Label>
-                      <div className="flex h-9 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700">
+                      <div className="flex h-9 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 tabular">
                         {selectedAnalysisCost}
                       </div>
                     </div>
                   </div>
                   <label
                     htmlFor="analysisRealtimeData"
-                    className="flex cursor-pointer items-center gap-3 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+                    className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm text-slate-700 transition-colors hover:border-slate-300"
                   >
                     <input
                       id="analysisRealtimeData"
                       type="checkbox"
-                      className="h-4 w-4 rounded border-slate-300"
+                      className="size-4 rounded border-slate-300 accent-emerald-600"
                       checked={analysisRealtimeData}
                       onChange={(event) => setAnalysisRealtimeData(event.target.checked)}
                     />
                     <span>Realtime data</span>
                   </label>
-                  <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-600">
                     <div className="flex items-center justify-between gap-3">
-                      <span>{selectedWatchlistIds.length} selected</span>
-                      <span className="font-medium text-slate-950">
+                      <span className="tabular">{selectedWatchlistIds.length} selected</span>
+                      <span className="font-semibold text-slate-950 tabular">
                         {payload.credits} credits available
                       </span>
                     </div>
@@ -753,7 +775,8 @@ export default function PortfolioPage() {
                     </div>
                   </div>
                   <Button
-                    className="w-full rounded-md"
+                    className="h-10 w-full rounded-lg font-semibold"
+                    variant="brand"
                     disabled={
                       !portfolio ||
                       !selectedWatchlistIds.length ||
@@ -776,7 +799,7 @@ export default function PortfolioPage() {
               </CardContent>
             </Card>
 
-            <Card className="rounded-lg border-slate-200 py-5 shadow-sm">
+            <Card className="py-5">
               <CardHeader className="px-5">
                 <CardTitle className="text-base">Simulated Trade</CardTitle>
                 <p className="text-sm text-muted-foreground">Price is your explicit simulated input; shared quotes do not replace it.</p>
@@ -796,15 +819,15 @@ export default function PortfolioPage() {
                         }
                         placeholder="AAPL"
                         required
+                        className="uppercase"
                       />
                     </div>
                     <div>
                       <Label htmlFor="tradeSide" className="mb-2">
                         Side
                       </Label>
-                      <select
+                      <Select
                         id="tradeSide"
-                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                         value={tradeSide}
                         onChange={(event) =>
                           setTradeSide(event.target.value as 'buy' | 'sell')
@@ -812,7 +835,7 @@ export default function PortfolioPage() {
                       >
                         <option value="buy">Buy</option>
                         <option value="sell">Sell</option>
-                      </select>
+                      </Select>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
@@ -826,6 +849,7 @@ export default function PortfolioPage() {
                         value={quantity}
                         onChange={(event) => setQuantity(event.target.value)}
                         required
+                        className="tabular"
                       />
                     </div>
                     <div>
@@ -839,6 +863,7 @@ export default function PortfolioPage() {
                         onChange={(event) => setPrice(event.target.value)}
                         placeholder="185.50"
                         required
+                        className="tabular"
                       />
                     </div>
                   </div>
@@ -854,19 +879,24 @@ export default function PortfolioPage() {
                     />
                   </div>
                   {uncertainTrades.map(operation => (
-                    <div key={operation.key} role="status" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                    <div key={operation.key} role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                       <p>Response uncertain: {operation.body.side} {operation.body.quantity} {operation.body.ticker} @ {operation.body.price}. It may already have executed. Refresh to inspect trades, or explicitly retry the original request with the same key. Changed inputs submit a separate trade. Keep this page open until resolved.</p>
-                      <Button type="button" variant="outline" disabled={busy === 'trade'} onClick={() => sendManualTrade(operation)}>Retry original trade</Button>
+                      <Button type="button" variant="outline" className="mt-2 rounded-lg" disabled={busy === 'trade'} onClick={() => sendManualTrade(operation)}>Retry original trade</Button>
                     </div>
                   ))}
                   {selectedPosition && (
-                    <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-600 tabular">
                       Holding {selectedPosition.quantity} shares at{' '}
                       {formatMoney(selectedPosition.avgCostCents, currency)} avg.
                     </div>
                   )}
                   <Button
-                    className="w-full rounded-md"
+                    className={cn(
+                      'h-10 w-full rounded-lg font-semibold',
+                      tradeSide === 'buy'
+                        ? 'bg-emerald-600 text-white shadow-sm hover:bg-emerald-500'
+                        : 'bg-rose-600 text-white shadow-sm hover:bg-rose-500'
+                    )}
                     disabled={!portfolio || busy === 'trade'}
                     type="submit"
                   >
@@ -885,32 +915,32 @@ export default function PortfolioPage() {
           </div>
 
           <div className="grid min-w-0 items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_420px]">
-            <Card className="min-w-0 rounded-lg border-slate-200 py-5 shadow-sm">
+            <Card className="min-w-0 py-5">
               <CardHeader className="px-5">
                 <CardTitle className="text-base">Positions</CardTitle>
               </CardHeader>
               <CardContent className="px-5">
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[760px] text-left text-sm">
-                    <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
                       <tr>
-                        <th className="py-2 pr-3 font-medium">Ticker</th>
-                        <th className="py-2 pr-3 font-medium">Shares</th>
-                        <th className="py-2 pr-3 font-medium">Avg Cost</th>
-                        <th className="py-2 pr-3 font-medium">Shared Quote</th>
-                        <th className="py-2 pr-3 font-medium">Value</th>
-                        <th className="py-2 pr-3 font-medium">Unrealized</th>
-                        <th className="py-2 pr-3 font-medium">Realized</th>
+                        <th className="py-2.5 pr-3 font-medium">Ticker</th>
+                        <th className="py-2.5 pr-3 font-medium whitespace-nowrap">Shares</th>
+                        <th className="py-2.5 pr-3 font-medium whitespace-nowrap">Avg Cost</th>
+                        <th className="py-2.5 pr-3 font-medium">Shared Quote</th>
+                        <th className="py-2.5 pr-3 font-medium">Value</th>
+                        <th className="py-2.5 pr-3 font-medium whitespace-nowrap">Unrealized</th>
+                        <th className="py-2.5 pr-3 font-medium">Realized</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {payload.positions.map((position) => {
                         const valuation = positionValue(position, currency);
                         return (
-                          <tr key={position.id}>
+                          <tr key={position.id} className="transition-colors hover:bg-slate-50/70">
                             <td className="py-3 pr-3">
                               <button
-                                className="font-medium text-slate-950 hover:underline"
+                                className="font-semibold text-slate-950 hover:underline"
                                 onClick={() => {
                                   setTradeTicker(position.ticker);
                                   setTradeSide(position.quantity > 0 ? 'sell' : 'buy');
@@ -919,24 +949,24 @@ export default function PortfolioPage() {
                               >
                                 {position.ticker}
                               </button>
-                              {position.instrumentId && <a className="block text-xs underline" href={`/dashboard/stocks/${position.instrumentId}`}>Shared stock details</a>}
+                              {position.instrumentId && <a className="block text-xs text-emerald-700 underline" href={`/dashboard/stocks/${position.instrumentId}`}>Shared stock details</a>}
                             </td>
-                            <td className="py-3 pr-3 text-slate-700">
+                            <td className="py-3 pr-3 text-slate-700 tabular">
                               {position.quantity}
                             </td>
-                            <td className="py-3 pr-3 text-slate-700">
+                            <td className="py-3 pr-3 text-slate-700 tabular">
                               {formatMoney(position.avgCostCents, currency)}
                             </td>
                             <td className="py-3 pr-3 text-slate-700">
                               <QuoteDisplay quote={position.quote} />
                               {valuation.issue && <p className="text-amber-800">{valuation.issue}</p>}
                             </td>
-                            <td className="py-3 pr-3 text-slate-700">
+                            <td className="py-3 pr-3 text-slate-700 tabular">
                               {valuation.value !== null ? exactMoney(valuation.value, currency) : 'Unavailable'}
                             </td>
                             <td
                               className={cn(
-                                'py-3 pr-3',
+                                'py-3 pr-3 tabular',
                                 valuation.unrealized === null ? 'text-slate-500' : valuation.unrealized >= 0n
                                   ? 'text-emerald-700'
                                   : 'text-red-700'
@@ -946,7 +976,7 @@ export default function PortfolioPage() {
                             </td>
                             <td
                               className={cn(
-                                'py-3 pr-3',
+                                'py-3 pr-3 tabular',
                                 position.realizedPnlCents >= 0
                                   ? 'text-emerald-700'
                                   : 'text-red-700'
@@ -960,7 +990,7 @@ export default function PortfolioPage() {
                     </tbody>
                   </table>
                   {!payload.positions.length && (
-                    <div className="rounded-md border border-dashed border-slate-200 bg-white/60 px-4 py-8 text-center text-sm text-muted-foreground">
+                    <div className="rounded-lg border border-dashed border-slate-200 bg-white/60 px-4 py-10 text-center text-sm text-muted-foreground">
                       No paper positions yet.
                     </div>
                   )}
@@ -969,33 +999,38 @@ export default function PortfolioPage() {
             </Card>
 
             <div className="space-y-6">
-              <Card className="rounded-lg border-slate-200 py-5 shadow-sm">
+              <Card className="py-5">
                 <CardHeader className="px-5">
-                  <CardTitle className="text-base">AI Analysis Runs</CardTitle>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <span className="flex size-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+                      <Brain className="h-4 w-4" />
+                    </span>
+                    AI Analysis Runs
+                  </CardTitle>
                 </CardHeader>
                 <CardContent className="px-5">
-                  <div className="max-h-[360px] space-y-3 overflow-auto pr-1">
+                  <div className="scrollbar-slim max-h-[360px] space-y-3 overflow-auto pr-1">
                     {payload.analysisRuns.map((run) => (
                       <div
                         key={run.id}
-                        className="rounded-md border border-slate-200 bg-white px-3 py-3"
+                        className="rounded-lg border border-slate-200 bg-white px-3.5 py-3"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className="font-medium text-slate-950">
+                              <span className="font-semibold text-slate-950">
                                 {run.ticker}
                               </span>
                               <StatusLabel status={run.status} />
                             </div>
-                            <div className="mt-1 text-xs text-muted-foreground">
+                            <div className="mt-1 text-xs text-muted-foreground tabular">
                               {run.realtimeData ? 'Realtime' : run.tradeDate} ·{' '}
                               {getDepthLabel(run.depth)} · {run.reportCount} reports
                             </div>
                           </div>
                           <Button
                             asChild
-                            className="size-8 rounded-md"
+                            className="size-8 rounded-lg"
                             size="icon"
                             title="Open in Analysis"
                             variant="ghost"
@@ -1007,21 +1042,21 @@ export default function PortfolioPage() {
                         </div>
                         {analysisStatusMessage(run) && <p role="status" className="mt-2 text-sm text-slate-600">{analysisStatusMessage(run)}</p>}
                         {run.errorMessage && (
-                          <div className="mt-2 text-sm text-red-700">
+                          <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                             {run.errorMessage}
                           </div>
                         )}
                         {run.decisionId && (
-                          <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+                          <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm">
                             <div className="flex items-center justify-between gap-3">
                               <span className="font-medium text-slate-950">
                                 Decision: {run.decisionAction}
                               </span>
-                              <span className="text-xs text-slate-500">
+                              <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 tabular">
                                 {Math.round((run.decisionConfidenceBps || 0) / 100)}%
                               </span>
                             </div>
-                            <div className="mt-1 text-xs text-slate-500">
+                            <div className="mt-1 text-xs text-slate-500 tabular">
                               {run.decisionStatus} · Target{' '}
                               {((run.decisionTargetWeightBps || 0) / 100).toFixed(1)}%
                               {run.decisionQuantity
@@ -1042,7 +1077,8 @@ export default function PortfolioPage() {
                               ['proposed', 'skipped'].includes(run.decisionStatus || '') &&
                               run.decisionAction !== 'hold' && (
                                 <Button
-                                  className="mt-3 w-full rounded-md"
+                                  className="mt-3 w-full rounded-lg"
+                                  variant="brand"
                                   disabled={busy === `decision-${run.decisionId}`}
                                   onClick={() => handleExecuteDecision(run.decisionId!)}
                                   size="sm"
@@ -1058,13 +1094,13 @@ export default function PortfolioPage() {
                               )}
                           </div>
                         )}
-                        <div className="mt-2 text-xs text-slate-500">
+                        <div className="mt-2 text-xs text-slate-500 tabular">
                           Queued {formatDate(run.createdAt)}
                         </div>
                       </div>
                     ))}
                     {!payload.analysisRuns.length && (
-                      <p className="rounded-md border border-dashed border-slate-200 bg-white/60 px-3 py-4 text-sm text-muted-foreground">
+                      <p className="rounded-lg border border-dashed border-slate-200 bg-white/60 px-3 py-4 text-sm text-muted-foreground">
                         Select watchlist stocks and queue AI analysis.
                       </p>
                     )}
@@ -1072,39 +1108,39 @@ export default function PortfolioPage() {
                 </CardContent>
               </Card>
 
-              <Card className="rounded-lg border-slate-200 py-5 shadow-sm">
+              <Card className="py-5">
                 <CardHeader className="px-5">
                   <CardTitle className="text-base">Trade Log</CardTitle>
                 </CardHeader>
                 <CardContent className="px-5">
-                  <div className="max-h-[640px] space-y-3 overflow-auto pr-1">
+                  <div className="scrollbar-slim max-h-[640px] space-y-3 overflow-auto pr-1">
                     {payload.trades.map((trade) => (
                     <div
                       key={trade.id}
-                      className="rounded-md border border-slate-200 bg-white px-3 py-3"
+                      className="rounded-lg border border-slate-200 bg-white px-3.5 py-3"
                     >
                       <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-medium text-slate-950">
+                            <span className="font-semibold text-slate-950">
                               {trade.ticker}
                             </span>
                             <span
                               className={cn(
-                                'rounded-full px-2 py-0.5 text-xs font-medium',
+                                'rounded-full px-2 py-0.5 text-xs font-semibold uppercase',
                                 trade.side === 'buy'
-                                  ? 'bg-emerald-50 text-emerald-700'
-                                  : 'bg-blue-50 text-blue-700'
+                                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100'
+                                  : 'bg-rose-50 text-rose-700 ring-1 ring-rose-100'
                               )}
                             >
                               {trade.side}
                             </span>
                           </div>
-                          <div className="mt-1 text-xs text-muted-foreground">
+                          <div className="mt-1 text-xs text-muted-foreground tabular">
                             {formatDate(trade.createdAt)}
                           </div>
                         </div>
-                        <div className="text-right text-sm">
+                        <div className="text-right text-sm tabular">
                           <div className="font-medium text-slate-950">
                             {trade.quantity} @ {formatMoney(trade.priceCents, currency)}
                           </div>
@@ -1121,7 +1157,7 @@ export default function PortfolioPage() {
                       {trade.side === 'sell' && (
                         <div
                           className={cn(
-                            'mt-2 text-sm',
+                            'mt-2 text-sm tabular',
                             trade.realizedPnlCents >= 0
                               ? 'text-emerald-700'
                               : 'text-red-700'
@@ -1133,7 +1169,7 @@ export default function PortfolioPage() {
                     </div>
                     ))}
                     {!payload.trades.length && (
-                      <p className="rounded-md border border-dashed border-slate-200 bg-white/60 px-3 py-4 text-sm text-muted-foreground">
+                      <p className="rounded-lg border border-dashed border-slate-200 bg-white/60 px-3 py-4 text-sm text-muted-foreground">
                         Trades will appear here after you buy or sell.
                       </p>
                     )}
@@ -1186,8 +1222,18 @@ function StatusLabel({ status }: { status: string }) {
 
   return (
     <span
-      className={`inline-flex h-6 items-center rounded-full border px-2.5 text-xs font-medium ${className}`}
+      className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium capitalize ${className}`}
     >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'size-1.5 rounded-full',
+          status === 'complete' ? 'bg-emerald-500'
+            : status === 'failed' ? 'bg-red-500'
+            : status === 'running' ? 'bg-blue-500 motion-safe:animate-pulse'
+            : 'bg-amber-500'
+        )}
+      />
       {status}
     </span>
   );
@@ -1205,21 +1251,21 @@ function MetricCard({
   icon: ReactNode;
 }) {
   return (
-    <Card className="rounded-lg border-slate-200 py-5 shadow-sm">
+    <Card className="py-5">
       <CardContent className="px-5">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-sm text-muted-foreground">{title}</p>
             <p
               className={cn(
-                'mt-2 truncate text-2xl font-semibold text-slate-950',
+                'mt-2 truncate text-2xl font-bold tracking-tight text-slate-950 tabular',
                 valueClassName
               )}
             >
               {value}
             </p>
           </div>
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50">
             {icon}
           </div>
         </div>

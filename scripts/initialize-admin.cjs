@@ -1,5 +1,6 @@
 const path = require('node:path');
-const modules = path.resolve(__dirname, '../apps/web/node_modules');
+// The backend service owns password hashing and its validation stack.
+const modules = path.resolve(__dirname, '../apps/backend/node_modules');
 const { z } = require(path.join(modules, 'zod'));
 const { hash } = require(path.join(modules, 'bcryptjs'));
 

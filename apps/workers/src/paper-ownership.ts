@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
-import { db } from '@/lib/db/drizzle';
-import { analysisJobs, paperAnalysisRuns, paperModelCalls, paperTradeDecisions } from '@/lib/db/schema';
+import { db } from '@core/db/drizzle';
+import { analysisJobs, paperAnalysisRuns, paperModelCalls, paperTradeDecisions } from '@core/db/schema';
 import { LostOwnershipError, type Transaction } from './analysis-ownership';
 
 export type PaperRun = typeof paperAnalysisRuns.$inferSelect;

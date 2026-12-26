@@ -49,23 +49,23 @@ export function RecentlyDeletedJobs() {
   }
 
   return (
-    <Card className="mt-8">
+    <Card>
       <CardHeader>
         <CardTitle>Recently deleted</CardTitle>
         <p className="text-sm text-muted-foreground">The 50 most recently deleted jobs. Restoring preserves their status and reports without running the analysis again.</p>
       </CardHeader>
       <CardContent className="space-y-3">
         {(error || actionError) && <ErrorPresentation error={actionError || error.message} context="request" compact onRetry={error ? retryLoad : undefined} retrying={retrying} />}
-        {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
+        {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
         {isLoading && <p role="status" className="text-sm text-muted-foreground">Loading…</p>}
         {!isLoading && !error && data?.jobs.length === 0 && <p className="text-sm text-muted-foreground">No deleted jobs.</p>}
         {data?.jobs.map(job => (
-          <div key={job.id} className="flex items-center justify-between gap-4 rounded-md border p-3">
+          <div key={job.id} className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white p-3 transition-colors hover:border-slate-300">
             <div className="min-w-0">
-              <p className="truncate font-medium">{job.ticker} · {job.tradeDate} · {job.status}</p>
-              <p className="text-xs text-muted-foreground">Deleted: {new Date(job.hiddenAt).toLocaleString('en-US', { timeZone: 'Asia/Shanghai' })}</p>
+              <p className="truncate font-medium text-slate-950">{job.ticker} · {job.tradeDate} · <span className="capitalize text-muted-foreground">{job.status}</span></p>
+              <p className="mt-0.5 text-xs text-muted-foreground tabular">Deleted: {new Date(job.hiddenAt).toLocaleString('en-US', { timeZone: 'Asia/Shanghai' })}</p>
             </div>
-            <Button variant="outline" size="sm" disabled={restoringId !== null} onClick={() => restore(job.id)}>
+            <Button variant="outline" size="sm" className="shrink-0 rounded-lg" disabled={restoringId !== null} onClick={() => restore(job.id)}>
               {restoringId === job.id ? 'Restoring…' : 'Restore'}
             </Button>
           </div>

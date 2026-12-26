@@ -1,11 +1,11 @@
 // Disposable database only. Requeues synthetic jobs; never starts a runner.
 import assert from 'node:assert/strict';
 import {randomUUID,randomBytes} from 'node:crypto';
-import {db,client} from '../../apps/web/lib/db/drizzle';
-import {analysisJobs,users,billingAccounts,analysisJobResumptions,analysisReports,analysisModelCalls} from '../../apps/web/lib/db/schema';
+import {db,client} from '../../packages/core/src/db/drizzle';
+import {analysisJobs,users,billingAccounts,analysisJobResumptions,analysisReports,analysisModelCalls} from '../../packages/core/src/db/schema';
 import {createModelFixture} from './model-fixture';
 import {retryRecentFailedAnalysisJobs,nextRetryTime} from '../../apps/workers/src/analysis-retry';
-import {eq} from '../../apps/web/node_modules/drizzle-orm';
+import {eq} from '../../packages/core/node_modules/drizzle-orm';
 async function main() {
   const [identity]=await client`select current_database() as name`;
   assert(String(identity.name).startsWith('stockdepth_regression_'));

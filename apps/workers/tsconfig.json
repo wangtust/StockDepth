@@ -19,14 +19,13 @@
     "incremental": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": [
-        "../web/*"
+      "@core/*": [
+        "../../packages/core/src/*"
       ]
     }
   },
   "include": [
-    "src/**/*.ts",
-    "../web/lib/**/*.ts"
+    "src/**/*.ts"
   ],
   "exclude": [
     "node_modules"

@@ -27,6 +27,20 @@ export async function parseBody<S extends ZodType>(schema: S, request: Request, 
   return parseWith(schema, raw, options);
 }
 
+export type FormParseResult<T> = { ok: true; data: T } | { ok: false; message: string };
+
+/**
+ * Non-throwing parse for form-style endpoints whose frozen wire renders
+ * validation failures as `200 + { error }` (sign-up, account mutations) rather
+ * than 400. Returns the first readable issue message for the route to render.
+ */
+export async function parseFormBody<S extends ZodType>(schema: S, request: Request): Promise<FormParseResult<z.infer<S>>> {
+  const raw = await request.json().catch(() => null);
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) return { ok: false, message: firstIssueMessage(parsed.error) };
+  return { ok: true, data: parsed.data };
+}
+
 /** Query string object. */
 export function parseQuery<S extends ZodType>(schema: S, url: URL, options: ParseOptions = {}): z.infer<S> {
   return parseWith(schema, Object.fromEntries(url.searchParams), options);

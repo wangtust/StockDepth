@@ -152,6 +152,15 @@ function normalize(entries: SnapshotEntry[]): Record<string, SnapshotEntry> {
     if (clone.key === 'admin-overview' || clone.key === 'admin-users' || clone.key === 'admin-accounts' || clone.key === 'admin-jobs') {
       clone.body = summarize(clone.body);
     }
+    // admin/system serviceStatuses reflect live system state (machine-wide `ps`
+    // worker scan + TCP probes), not a deterministic wire property; normalize
+    // to shape so the diff stays focused on refactor-relevant fields.
+    if (clone.key === 'admin-system') {
+      const body = clone.body as { serviceStatuses?: unknown } | null;
+      if (body && Array.isArray(body.serviceStatuses)) {
+        body.serviceStatuses = body.serviceStatuses.map(() => '<status>');
+      }
+    }
     out[clone.key] = clone;
   }
   return out;

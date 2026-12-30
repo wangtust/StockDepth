@@ -3,7 +3,6 @@ import os from 'node:os';
 import { and, desc, eq, ilike, isNull, lt, or, sql } from 'drizzle-orm';
 import { db } from '@core/db/drizzle';
 import {
-  activityLogs,
   adminAuditLogs,
   analysisJobs,
   analysisModelCalls,
@@ -19,7 +18,6 @@ import { getAnalysisPricingRows } from '@core/analysis/pricing-server';
 import { managedWorkerStatus } from '@core/server/service-health';
 import { NextResponse } from '../http';
 import { requirePlatformAdmin } from '../services/admin';
-import { getUser } from '../auth';
 
 async function guard(): Promise<Response | null> {
   try {
@@ -245,25 +243,6 @@ export async function pricingList(): Promise<Response> {
   if (denied) return denied;
   const rows = await getAnalysisPricingRows();
   return NextResponse.json({ rows });
-}
-
-export async function myActivity(): Promise<Response> {
-  const user = await getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const logs = await db
-    .select({
-      id: activityLogs.id,
-      action: activityLogs.action,
-      timestamp: activityLogs.timestamp,
-      ipAddress: activityLogs.ipAddress,
-      userName: users.name
-    })
-    .from(activityLogs)
-    .leftJoin(users, eq(activityLogs.userId, users.id))
-    .where(eq(activityLogs.userId, user.id))
-    .orderBy(desc(activityLogs.timestamp))
-    .limit(100);
-  return NextResponse.json({ logs });
 }
 
 function tcpStatus(host: string, port: number) {

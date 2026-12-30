@@ -79,7 +79,7 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   ['GET', '/api/admin/models', adminDataRoutes.modelsList],
   ['GET', '/api/admin/system', adminDataRoutes.system],
   ['GET', '/api/admin/pricing', adminDataRoutes.pricingList],
-  ['GET', '/api/account/activity', adminDataRoutes.myActivity],
+  ['GET', '/api/account/activity', accountRoutes.myActivity],
   ['GET', '/api/admin/jobs/activity', r_admin_jobs_activity_route.GET],
   ['GET', '/api/admin/jobs/:id', adminDataRoutes.jobDetail],
   ['GET', '/api/admin/jobs/:id/details', r_admin_jobs__id__details_route.GET],

@@ -95,7 +95,7 @@ async function connectWithRetry(url: string, attempts = 5): Promise<ReturnType<t
 }
 
 /** Seed a user mirroring initialize-admin.cjs (billing row is trigger-created). */
-async function seedUser(
+export async function seedUser(
   sql: ReturnType<typeof postgres>,
   email: string,
   password: string,

@@ -23,11 +23,12 @@
 ## 看板
 
 ### 进行中
-- Phase 2 域迁移：**account 域**（下一个）。auth 域已完成（见下）。
+- Phase 2 域迁移：**analysis/jobs 域**（下一个）。auth、account 已完成（见下）。
 
 ### 域迁移进度（wire diff 对照 `tests/integration/__baseline__/pre-migration.json`）
-- ✅ **auth**：路由薄化（业务入 `services/authentication.ts`：authenticate/signUpAccount/publicUser），入参 zod，错误走 AppError/全局 handler，wire diff **CLEAN（48 端点）**，auth characterization 11/11，单测 28/28，test-security 5/5。
-- ⬜ account → analysis/jobs → market → paper → admin（按序）。
+- ✅ **auth**：业务入 `services/authentication.ts`，wire diff **CLEAN**，auth 11/11。
+- ✅ **account**：业务入 `services/account.ts`；`/api/account/activity` 从 admin-data.ts 迁回 account 域（P-04）；新增 account 域测试 8/8（含 409/200+error/软删 tombstone）；wire diff **CLEAN**。**附带修复既有 bug（见日志第 5 段，wire 500→409，已报备）**。
+- ⬜ analysis/jobs → market → paper → admin（按序）。
 
 ### 阻塞
 - （无）
@@ -49,9 +50,16 @@
 - `/api/market/instruments` + 可选报价摘要（latestQuote / ?include=quote，关注列表性能）。
 
 ### 待监工裁决
-- （无——第 1 轮全部关闭；P-09 保守修复方案见上，如认为应提前处理请指示）
+1. **23505 重复邮箱 409 修复（wire 变更报备）**：发现既有 bug——drizzle 将 Postgres 错误包装在 `error.cause`（外层 `.code` 为 undefined），故 `updateAccount`  intended 的 `23505→409` 分支一直是死代码，重复邮箱实际返回 **500**。已用 `pgErrorCode()`（unwrap `.cause`）修复 `services/account.ts` 与全局 `toErrorHttpResponse`，恢复契约 §1.1 的 **409 `{error:'That email is already registered.'}`**。**wire 影响：重复邮箱更新 500→409**（恢复文档意图，契约合规）。account.test.ts 已断言 409。如认为应保持 500 现状请指示（可回退）。另：`services/admin-actions.ts:134` 的 `dbErrorCode` 日志同样受此包装影响（恒为 'unknown'），留待 admin 域迁移一并修。
 
 ## 日志
+
+### 2026-12-31（第 5 段）
+- **任务**：Phase 2 account 域迁移（第 2 个域）。
+- **产出**：新增 `services/account.ts`（updateProfile/changePassword/deleteAccount/listActivity/publicAccount）；重写 `routes/account.ts` 为薄路由；`/api/account/activity` 从 `routes/admin-data.ts` 迁回 account 域（server.ts 路由改指向 `accountRoutes.myActivity`，admin-data.ts 移除 myActivity 及不再使用的 activityLogs/getUser 导入）；`validate.ts` 增 `parseFormBody`（表单式 200+error 非抛变体）。
+- **既有 bug 修复（报备）**：drizzle 包装 Postgres 错误（真实 code 在 `.cause`），`23505→409` 死分支 → 重复邮箱实际 500。新增 `errors.ts#pgErrorCode()`（unwrap `.cause`）并用于 `updateProfile` + 全局 `toErrorHttpResponse`。重复邮箱更新恢复为契约 §1.1 的 409。详见「待监工裁决 #1」。
+- **测试工具**：snapshot compare 将 `admin/system.serviceStatuses` 归一化为占位符——该字段经机器级 `ps` 扫描 + TCP 探活派生，受同机 W1 worktree 运行的 analysis-worker 影响，非确定性 wire（已确认非本次改动引入；W1 worker 未动）。
+- **验证**：`tsc --noEmit` 绿；account 域测试 8/8（匿名 401 / activity / update 成功+持久化 / 重复邮箱 409 / update 表单 200+error / 改密错误+成功+新密可登录 / 删除错误密码+成功 tombstone+session 清除）；core+auth+account 集成 25/25；wire diff **CLEAN（48）**；单测 28/28；`test-security.cjs` 5/5。
 
 ### 2026-12-31（第 4 段）
 - **任务**：Phase 2 auth 域迁移（第 1 个域）。

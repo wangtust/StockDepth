@@ -68,6 +68,25 @@ export function firstIssueMessage(error: ZodError): string {
 }
 
 /**
+ * Extract a Postgres error code. Drizzle wraps query errors: the real
+ * `PostgresError` (with `.code`) lives on `error.cause`, while the outer
+ * wrapper's `.code` is undefined. Checking only `.code` silently misses every
+ * constraint violation (this is why the intended 409 for duplicate email was
+ * dead code and surfaced as a 500).
+ */
+export function pgErrorCode(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const direct = (error as { code?: unknown }).code;
+  if (typeof direct === 'string') return direct;
+  const cause = (error as { cause?: unknown }).cause;
+  if (cause && typeof cause === 'object') {
+    const causeCode = (cause as { code?: unknown }).code;
+    if (typeof causeCode === 'string') return causeCode;
+  }
+  return undefined;
+}
+
+/**
  * Map any thrown value to the frozen `{ error }` wire shape.
  *
  * Known domain errors keep their exact existing status/message semantics;
@@ -93,7 +112,7 @@ export function toErrorHttpResponse(error: unknown): ErrorHttpResponse {
   if (error instanceof AmountRangeError) {
     return { status: 422, body: { error: 'Stored monetary amount exceeds the supported safe integer range.' } };
   }
-  if ((error as { code?: unknown } | null)?.code === '23505') {
+  if (pgErrorCode(error) === '23505') {
     return { status: 409, body: { error: 'Conflict' } };
   }
   return { status: 500, body: { error: 'Internal server error.' } };

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 
 // ---------------------------------------------------------------------------
 // Integration harness: boots the real backend against a disposable database on
@@ -112,6 +112,42 @@ export async function seedUser(
   });
   const [row] = await sql`select id from users where email = ${email}`;
   return { id: row.id, email, password, role };
+}
+
+export interface SeedJobOptions {
+  userId: number;
+  status?: string;
+  ticker?: string;
+  visibility?: string;
+  hidden?: boolean;
+  completed?: boolean;
+}
+
+/** Insert an analysis_jobs row directly (bypasses the create flow). */
+export async function seedJob(sql: ReturnType<typeof postgres>, options: SeedJobOptions): Promise<number> {
+  const {
+    userId,
+    status = 'queued',
+    ticker = 'AAPL',
+    visibility = 'private',
+    hidden = false,
+    completed = false
+  } = options;
+  const [row] = await sql`
+    insert into analysis_jobs (run_id, user_id, ticker, trade_date, analysts, status, visibility, hidden_at, completed_at)
+    values (${'saas-job-' + randomUUID()}, ${userId}, ${ticker}, '2026-10-15', '[]', ${status}, ${visibility},
+      ${hidden ? new Date().toISOString() : null}, ${completed ? new Date().toISOString() : null})
+    returning id`;
+  return row.id as number;
+}
+
+/** Insert an analysis_reports row for a job (for report/ETag characterization). */
+export async function seedReport(sql: ReturnType<typeof postgres>, jobId: number, userId: number, reportKey = 'market'): Promise<number> {
+  const [row] = await sql`
+    insert into analysis_reports (job_id, user_id, report_key, title, content)
+    values (${jobId}, ${userId}, ${reportKey}, 'Market report', '# report body')
+    returning id`;
+  return row.id as number;
 }
 
 export async function startTestBackend(): Promise<TestBackend> {

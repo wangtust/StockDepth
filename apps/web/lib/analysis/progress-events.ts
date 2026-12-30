@@ -18,7 +18,7 @@ export function parseProgress(content: string): ProgressTurn[] {
     if (heading[1] === '模型回复') {
       const tools: ProgressTool[] = [];
       const marker = body.match(/^<!-- stockdepth-interaction (.+?) -->\s*/);
-      let identity: { agent?: string; model?: string } = {};
+      const identity: { agent?: string; model?: string } = {};
       if (marker) {
         try {
           const value = JSON.parse(marker[1]);

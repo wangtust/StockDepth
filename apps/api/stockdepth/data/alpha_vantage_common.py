@@ -1,4 +1,5 @@
 import os
+import time
 import requests
 import pandas as pd
 import json
@@ -6,6 +7,13 @@ from datetime import datetime
 from io import StringIO
 
 API_BASE_URL = "https://www.alphavantage.co/query"
+
+# Bounded (connect, read) seconds: a silent upstream must never hang an
+# analysis runner thread. Transient network errors get one bounded retry;
+# HTTP status errors and rate-limit responses are never retried.
+ALPHA_VANTAGE_TIMEOUT_SECONDS = (5.0, 30.0)
+ALPHA_VANTAGE_TRANSIENT_RETRIES = 1
+ALPHA_VANTAGE_RETRY_DELAY_SECONDS = 0.5
 
 def get_api_key() -> str:
     """Retrieve the API key for Alpha Vantage from environment variables."""
@@ -39,6 +47,26 @@ class AlphaVantageRateLimitError(Exception):
     """Exception raised when Alpha Vantage API rate limit is exceeded."""
     pass
 
+
+def _get_with_transient_retry(params: dict) -> requests.Response:
+    """GET with a bounded timeout and one bounded retry on transient errors.
+
+    Only connection/timeout failures are retried (idempotent GET). HTTP status
+    errors and rate-limit responses surface immediately so callers keep the
+    existing raise/annotate behavior.
+    """
+    last_error: Exception | None = None
+    for attempt in range(ALPHA_VANTAGE_TRANSIENT_RETRIES + 1):
+        try:
+            return requests.get(API_BASE_URL, params=params, timeout=ALPHA_VANTAGE_TIMEOUT_SECONDS)
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as error:
+            last_error = error
+            if attempt < ALPHA_VANTAGE_TRANSIENT_RETRIES:
+                time.sleep(ALPHA_VANTAGE_RETRY_DELAY_SECONDS * (attempt + 1))
+    assert last_error is not None
+    raise last_error
+
+
 def _make_api_request(function_name: str, params: dict) -> dict | str:
     """Helper function to make API requests and handle responses.
     
@@ -63,7 +91,7 @@ def _make_api_request(function_name: str, params: dict) -> dict | str:
         # Remove entitlement if it's None or empty
         api_params.pop("entitlement", None)
     
-    response = requests.get(API_BASE_URL, params=api_params)
+    response = _get_with_transient_retry(api_params)
     response.raise_for_status()
 
     response_text = response.text

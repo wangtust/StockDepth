@@ -184,6 +184,21 @@ def safe_run_id_component(value: str) -> str:
     return safe_ticker_component(value, max_len=120)
 
 
+# Static-serving narrowing (W4 F2, supervisor-approved blacklist): the viewer
+# directory also holds engine source, so never serve Python sources/bytecode,
+# __pycache__ trees, or hidden entries. Viewer assets (index.html, app.js,
+# style.css) and any other non-blacklisted file keep working.
+_FORBIDDEN_STATIC_DIRS = frozenset({'__pycache__'})
+_FORBIDDEN_STATIC_SUFFIXES = frozenset({'.py', '.pyc', '.pyo', '.pyd'})
+
+
+def static_path_allowed(path: Path) -> bool:
+    for part in path.parts:
+        if part.startswith('.') or part in _FORBIDDEN_STATIC_DIRS:
+            return False
+    return path.suffix.lower() not in _FORBIDDEN_STATIC_SUFFIXES
+
+
 def job_key(ticker: str, date: str, run_id: str | None = None) -> str:
     return run_id or f"{ticker}:{date}"
 
@@ -309,6 +324,20 @@ class Handler(SimpleHTTPRequestHandler):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(WEB_DIR), **kwargs)
+
+    def translate_path(self, path: str) -> str:
+        resolved = super().translate_path(path)
+        # Judge only the served-relative portion: absolute-path ancestors may
+        # legitimately live under hidden directories (e.g. ~/.local/...).
+        try:
+            relative = Path(resolved).relative_to(WEB_DIR)
+        except ValueError:
+            relative = None  # outside the served root: never serve
+        if relative is None or not static_path_allowed(relative):
+            # Guaranteed-missing sentinel: send_head answers 404 without
+            # touching the rejected file.
+            return str(WEB_DIR / '__static_rejected__')
+        return resolved
 
     def handle_one_request(self) -> None:
         self._request_started = time.monotonic()

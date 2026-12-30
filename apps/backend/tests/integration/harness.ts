@@ -150,6 +150,24 @@ export async function seedReport(sql: ReturnType<typeof postgres>, jobId: number
   return row.id as number;
 }
 
+export interface SeedInstrumentOptions {
+  symbol?: string;
+  exchange?: string;
+  currency?: string;
+  timezone?: string;
+  syncEnabled?: boolean;
+}
+
+/** Insert an instruments row directly (symbol+exchange required; status unresolved). */
+export async function seedInstrument(sql: ReturnType<typeof postgres>, options: SeedInstrumentOptions = {}): Promise<number> {
+  const { symbol = 'AAPL', exchange = 'NASDAQ', currency = 'USD', timezone = 'America/New_York', syncEnabled = true } = options;
+  const [row] = await sql`
+    insert into instruments (symbol, exchange, name, currency, timezone, status, sync_enabled)
+    values (${symbol}, ${exchange}, ${symbol}, ${currency}, ${timezone}, 'unresolved', ${syncEnabled})
+    returning id`;
+  return row.id as number;
+}
+
 export async function startTestBackend(): Promise<TestBackend> {
   const adminClient = await connectWithRetry(CI_ADMIN_URL);
   const dbName = `stockdepth_w2_it_${randomBytes(6).toString('hex')}`;

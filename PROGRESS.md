@@ -5,6 +5,7 @@
 
 ## 监工指导落实记录
 
+- **第 7 轮（2026-12-31）**：analysis/jobs 验收通过（监工独立复跑集成 38/38 ✓，事务边界与既有行为对照获认可）。裁决：(1) create-success 扣积分覆盖缺口→**批准 Phase 3 补 model-fixture 种子测试**（合成模型配置+mock 价格，不外呼）；(2) market 域继续按序，验收标准不变（wire CLEAN+域测试+security 全绿）；(3) Phase 3 清单明确：paper/admin 收尾 + model-fixture 测试 + lint 10 条清零 + OpenAPI + docs/api.md + additive 字段（已并入「待办」）。
 - **第 2 轮（2026-12-31）**：
   - 监工复跑单测 28/28 ✓；test-security/integration 采信。
   - P-09 推迟到 paper 域迁移时保守落地：批准。
@@ -23,13 +24,14 @@
 ## 看板
 
 ### 进行中
-- Phase 2 域迁移：**market 域**（下一个）。auth、account、analysis/jobs 已完成（见下）。
+- Phase 2 域迁移：**paper 域**（下一个）。auth、account、analysis/jobs、market 已完成（见下）。
 
 ### 域迁移进度（wire diff 对照 `tests/integration/__baseline__/pre-migration.json`）
 - ✅ **auth**：业务入 `services/authentication.ts`，wire diff **CLEAN**，auth 11/11。
 - ✅ **account**：业务入 `services/account.ts`；`/api/account/activity` 迁回 account 域（P-04）；account 测试 8/8；wire diff **CLEAN**；23505→409 修复（已裁决批准）。
-- ✅ **analysis/jobs**：业务+事务入 `services/analysis-jobs.ts`（createAnalysisJob 扣积分/锁账户/固定模型版本事务、findJobDetail json_agg、findJobReport、delete/restore/listDeleted、setVisibility/retryJob 包装 core）；6 个路由文件薄化（HTTP 编解码+守卫+状态码，保留 RequestTiming/ETag/304/表单式解析等既有行为）；`dates.ts` 抽公共 today()。analysis 测试 13/13；wire diff **CLEAN（48）**；单测 28/28；test-security 5/5；**test-integration 11/11**（核心分析逻辑无回归）。
-- ⬜ market → paper → admin（按序）。
+- ✅ **analysis/jobs**：业务+事务入 `services/analysis-jobs.ts`；6 路由薄化；`dates.ts` 抽 today()。analysis 13/13；wire diff **CLEAN**；test-integration 11/11。监工独立复跑 38/38 ✓。
+- ✅ **market**：业务+SQL 入 `services/market.ts`（decisions 图表查询、sync 事务；list/detail 委托 core）；4 路由薄化（zod 校验，保留 Invalid query/Invalid date basis/Invalid range 冻结文案；sync 保留 401-匿名/403-非admin 两级语义）。market 6/6；wire diff **CLEAN（48）**；集成 44/44；单测 28/28；security 5/5。**途中集成测试捕获并修复一处重构 bug（id 字符串 schema 误用 parseParams 传对象→999999 误 400，已改 parseWith）**。
+- ⬜ paper → admin（按序）。
 
 ### 阻塞
 - （无）
@@ -46,14 +48,24 @@
   - `scripts/ci/test-security.cjs` 全绿（5/5 套件，node22+.env 移开模式）。
 - 2026-12-31 环境：CI 工具链 `~/.cache/stockdepth-ci-tools/{node22,py311}`（v22.24.0 / 3.11.18）；共享 CI PG 25432 连通验证。
 
-### 待办（Phase 3，监工已批准 additive）
-- `/api/admin/overview` + 可选 `accountCount`。
-- `/api/market/instruments` + 可选报价摘要（latestQuote / ?include=quote，关注列表性能）。
+### 待办（Phase 3，监工第 7 轮明确清单）
+1. paper + admin 域迁移收尾（Phase 2 剩余两域）。
+2. **model-fixture 种子测试**（已批准）：analysis create-success 带模型配置扣积分 happy path（核心账务）；合成模型配置+mock 价格，不外呼。
+3. backend 包 10 条 lint 警告清零（ratchet 防新增）。
+4. OpenAPI 3.1 spec（覆盖全部端点）+ `docs/api.md`（放 notes 或经监工转 W4 归档）。
+5. additive 字段：`/api/admin/overview` + 可选 `accountCount`；`/api/market/instruments` 列表项 + 可选报价摘要（latestQuote / ?include=quote，注意列表性能）。
 
 ### 待监工裁决
 1. ~~**23505 重复邮箱 409 修复**~~ **已裁决批准（第 6 轮）**：契约 §1.1 本就规定 409 冲突语义，500 是 drizzle `.cause` 包装导致的死分支 bug；修复属契约合规而非 wire 破坏。`pgErrorCode()` 已落地（updateProfile + 全局 handler）。`admin-actions.ts` dbErrorCode 日志修复留待 admin 域（已批准）。serviceStatuses 快照归一化已批准——范围严格限于机器派生非确定字段（ps 扫描/TCP 探活），不扩大到业务字段。
 
 ## 日志
+
+### 2026-12-31（第 7 段）
+- **任务**：Phase 2 market 域迁移（第 4 个域）。
+- **产出**：新增 `services/market.ts`（listInstruments/getInstrumentDetail 委托 core；getInstrumentDecisions 图表查询[单一未复权源序列]、syncInstrument 事务[FOR UPDATE→update syncEnabled]）；重写 4 个 market 路由为薄层（zod 校验 list/detail query + decisions 两级校验[enum→'Invalid date basis'、id/日期/范围→'Invalid range (maximum 10 years)']、sync 保留 401-匿名/403-非admin 两级语义 + zod body）。harness 增 `seedInstrument`。
+- **保留的既有行为**：'Invalid query'/'Invalid date basis'/'Invalid range' 冻结文案；detail id 校验→400（非 404）；sync 的 401-匿名（区别于 /api/admin/* 的 403-匿名）；decisions 的 Cache-Control、adjusted:false、source 选取。
+- **验证**：`tsc --noEmit` 绿；market 6/6；集成全量 44/44（core6+auth11+account8+analysis13+market6）；wire diff **CLEAN（48）**；单测 28/28；`test-security.cjs` 5/5。
+- **捕获 bug**：重构中 detail 路由误用 `parseParams(字符串schema, {id})`（schema 是 string 却传对象）→ 999999 误判 400；market 集成测试先行捕获，改用 `parseWith(schema, id)` 修复。印证「先 characterization 后重构」价值。
 
 ### 2026-12-31（第 6 段）
 - **任务**：Phase 2 analysis/jobs 域迁移（第 3 个域，最复杂）。

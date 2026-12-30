@@ -1,23 +1,26 @@
-import { NextResponse } from '@/http';
-import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db } from '@core/db/drizzle';
-import { getUser } from '@/auth';
-import { instruments } from '@core/db/schema';
-export async function PATCH(request: Request, {params}: {params: Promise<{id: string}>}) {
-  const user = await getUser();
-  if (!user) return NextResponse.json({error: 'Unauthorized'}, {status: 401});
-  if (!['admin', 'super_admin'].includes(user.role)) return NextResponse.json({error: 'Forbidden'}, {status: 403});
-  const id = Number((await params).id);
-  const body = z.object({enabled: z.boolean()}).strict().safeParse(await request.json().catch(() => null));
-  if (!Number.isInteger(id) || id < 1 || id > 2147483647 || !body.success)
-    return NextResponse.json({error: 'Invalid request'}, {status: 400});
-  const item = await db.transaction(async tx => {
-    const [current] = await tx.select().from(instruments).where(eq(instruments.id, id)).for('update');
-    if (!current) return null;
-    const [updated] = await tx.update(instruments).set({syncEnabled: body.data.enabled}).where(eq(instruments.id, id))
-      .returning({id: instruments.id, enabled: instruments.syncEnabled});
-    return updated;
-  });
-  return NextResponse.json(item ?? {error: 'Not found'}, {status: item ? 200 : 404});
+import { isPlatformAdmin } from '@core/server/admin';
+import { NextResponse } from '@/http';
+import { requireUser } from '@/guards';
+import { AppError } from '@/errors';
+import * as market from '@/services/market';
+
+const syncIdSchema = z.coerce.number().int().min(1).max(2147483647);
+const syncBodySchema = z.object({ enabled: z.boolean() }).strict();
+
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  // Sync keeps its historical two-step auth: 401 for anonymous, 403 for a
+  // signed-in non-admin (admin/super_admin only, per approved D-01). This
+  // differs from the /api/admin/* family (403 for anonymous) — preserved.
+  const user = await requireUser();
+  if (!isPlatformAdmin(user)) throw AppError.forbidden();
+
+  const idResult = syncIdSchema.safeParse((await params).id);
+  const bodyResult = syncBodySchema.safeParse(await request.json().catch(() => null));
+  if (!idResult.success || !bodyResult.success) {
+    return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
+  }
+
+  const item = await market.syncInstrument(idResult.data, bodyResult.data.enabled);
+  return NextResponse.json(item ?? { error: 'Not found' }, { status: item ? 200 : 404 });
 }

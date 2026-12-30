@@ -3,30 +3,59 @@
 分支：`refactor/w2-backend`。所有权：`apps/backend/**`、`docs/refactor/notes/w2-*.md`、本文件。
 契约：`docs/refactor/2026-12-plan.md`、`docs/refactor/CONTRACTS.md`（只读）。
 
+## 监工指导落实记录
+
+- **第 1 轮（2026-12-31）**：
+  - D-01~D-04 全部批准保留现状；CONTRACTS.md 已由监工在 main（be81a50）更新（sync=admin+super、checkout GET=public、403/200+error 入约）。本 worktree 契约副本为旧版，以监工消息为准；本工人代码均按「保留现状」实现，无需改动。审计文档 §2.8 差异表已全部关闭。
+  - CI 设施：远端 stockdepth_ci 角色方案撤销（不执行，未创建任何角色/库）；改用本机共享 CI PG `127.0.0.1:25432`（stockdepth_ci/stockdepth_ci_admin，PG 16.16，已验证连通且满足 test-integration.cjs 全部断言）。运行方式：`apps/backend/tests/run-ci-suites.sh {security|integration|all}`（包装器：node22+py311 前置 PATH、临时移开根 .env 并 trap 恢复，满足 cleanCheckout 要求）。
+  - **Stripe 启动阻断（最高优先）已修复**：`getStripe()` 惰性构造；backend 无 Stripe 配置可启动（实测）；`POST /api/stripe/checkout` 未配置→503 `Payments are not configured.`（登录用户实测）；`POST /api/stripe/webhook` 未配置/无 secret→503（实测）；`GET /api/stripe/checkout` 维持浏览器重定向降级（302→/pricing?checkout=error，实测不崩）；sign-in/sign-up 的 checkout 分支维持 400 `Checkout is unavailable.`（既有文案）。配置缺失路径单测：`tests/stripe-config.test.ts`（3 用例）。
+  - P-12 已修复（account/update 成功才记活动日志）+ 说明见代码注释；行为级测试并入 Phase 3 集成套件。P-09 保留+记录：paper/portfolio catch-all 的保守修复（已知业务错误保持 400+原文案、未知错误→500 泛化、禁用用户竞态维持 400 `Unauthorized`）计划在 Phase 2 paper 域迁移时一并落地（需引入类型化业务错误，现在改影响面不清）。
+  - 批准的 additive 需求（W1，Phase 3 交付，不阻塞主线）：① `/api/admin/overview` 加可选 `accountCount`；② `/api/market/instruments` 列表项加可选报价摘要（latestQuote 或 ?include=quote，注意列表性能）。已列入下方看板。
+  - 迁移顺序采纳：基座 tsc 绿检查点（本提交）→ auth → account → analysis/jobs → market → paper → admin，每域迁移后跑 test-security.cjs。
+
 ## 看板
 
 ### 进行中
-- （无）
+- Phase 2 域迁移：auth 域（下一个）。
 
 ### 阻塞
 - （无）
 
 ### 已完成
-- 2026-12-31 Phase 1a：全量审计（38 个后端文件 × 契约 58 端点核对）→ `docs/refactor/notes/w2-audit.md`。结论：端点全覆盖无缺失；18 项问题（P-01…P-18）；4 项契约差异（D-01…D-04）待裁决；1 个启动阻断 bug（无 Stripe 密钥时 backend 无法启动，实测复现）。
-- 2026-12-31 环境准备：CI 工具链就位（node v22.24.0 → `~/.cache/stockdepth-ci-tools/node22`；python 3.11.18 → `~/.cache/stockdepth-ci-tools/py311`，均在工作区外，不入 git）。DB 连通确认：PostgreSQL 16.16 @ 127.0.0.1:15432/stockdepth_w2，用户 joe（superuser），32 表，1 管理员。
+- 2026-12-31 Phase 1a：全量审计 → `docs/refactor/notes/w2-audit.md`（58 端点核对、P-01…P-18、D-01…D-04 已全部关闭）。
+- 2026-12-31 Phase 1b 基座（本提交）：
+  - 新模块：`errors.ts`（AppError 层级+全局映射）、`logger.ts`（结构化 JSON，敏感字段脱敏）、`middleware.ts`（request-id/body 限制/完成日志）、`guards.ts`（requireUser/optionalUser/requireAdmin/requireSuperAdmin/origin 守卫）、`validate.ts`（zod body/query/param helper）、`rate-limit.ts`（滑动窗口，每策略独立 per-key+全局窗口）、`ip.ts`、`context.ts` 扩展。
+  - `server.ts`：全路由过中间件管线；全局错误→`{error}` JSON；`/api/health/ready`（DB ping，2s 超时，503）；notFound/onError JSON 化；SIGTERM/SIGINT 优雅停机（在途≤10s→关池）；unhandledRejection/uncaughtException 兜底；bind 失败 exit(1)。
+  - 限流推广：sign-in 60/min/IP+600 全局；sign-up 30/min/IP+300 全局（实测 429+Retry-After+frozen body）。
+  - Stripe 惰性化+降级 503（见上）；P-12 修复；console.* 全部替换为结构化日志。
+  - 测试基建：`apps/backend/tests/`（node:test+tsx），`tsconfig include` 纳入 tests（门禁 tsc 同时类型检查测试），`package.json` 加 `test` 脚本，`run-ci-suites.sh` CI 包装器。
+  - 验证：`tsc --noEmit` 绿（含 tests）；单测 28/28 绿；实测 health/ready/request-id 透传/413/429/304 路径/优雅停机/登录全流程（admin sign-in→session→account/jobs/paper/admin overview 200）。
+  - `scripts/ci/test-security.cjs` 全绿（5/5 套件，node22+.env 移开模式）。
+- 2026-12-31 环境：CI 工具链 `~/.cache/stockdepth-ci-tools/{node22,py311}`（v22.24.0 / 3.11.18）；共享 CI PG 25432 连通验证。
+
+### 待办（Phase 3，监工已批准 additive）
+- `/api/admin/overview` + 可选 `accountCount`。
+- `/api/market/instruments` + 可选报价摘要（latestQuote / ?include=quote，关注列表性能）。
 
 ### 待监工裁决
-1. **D-01** `PATCH /api/market/instruments/:id/sync` 契约标 `super`，现状 admin+super 均可。保留现状（功能完备优先）。请裁决是否收窄。
-2. **D-02** `GET /api/stripe/checkout` 契约标 `session`，现状 public（Stripe success_url 浏览器重定向落点，无 cookie 也能完成积分入账+发 session）。保留现状。请裁决。
-3. **D-03** 管理端匿名访问现状返回 403（契约 §1.1 语义上应 401）。保留现状（前端依赖）。请裁决是否统一。
-4. **D-04** 表单式端点（sign-up/account/admin mutations）失败返回 200+`{error}`，前端 server action 依赖读取 body。按 §1.1「现状冻结」保留。
-5. **CI 兼容操作报备**：`scripts/ci/test-integration.cjs` 硬断言 `CI_POSTGRES_URL` 用户=`stockdepth_ci`、库=`stockdepth_ci_admin`、PG16。为按任务要求跑通该门禁，计划在隧道集群上**新增**角色 `stockdepth_ci`（CREATEDB）与库 `stockdepth_ci_admin`——不触碰任何既有库，纯 additive，集群级副作用在此报备。如不认可请叫停（影响：无法以原样运行 test-integration.cjs，只能降级为直接跑其内部套件并记录）。
-6. **P-09/P-12**（paper/portfolio catch-all 400、account/update 失败仍记活动）属既有小 bug，按保守原则保留现状，是否修复请裁决。
+- （无——第 1 轮全部关闭；P-09 保守修复方案见上，如认为应提前处理请指示）
 
 ## 日志
 
-### 2026-12-31
+### 2026-12-31（第 2 段）
+- **任务**：Phase 1b 基座 + 监工第 1 轮指导落实。
+- **产出**：`apps/backend/src/{errors,logger,middleware,guards,validate,rate-limit,ip}.ts`（新）、`server.ts`（重写管线）、`services/stripe.ts`（惰性化）、`routes/stripe/*`（503 降级）、`routes/account.ts`（P-12）、`routes/auth.ts`（限流+clientIp 收敛）、`routes/admin.ts`/`services/admin-actions.ts`（日志化）、`tests/*`（6 文件 28 用例+CI 包装器）、`tsconfig.json`/`package.json`。
+- **验证**：
+  - `pnpm --dir apps/backend exec tsc --noEmit` → exit 0（含 tests）。
+  - `pnpm --dir apps/backend test` → 28 pass / 0 fail。
+  - `tests/run-ci-suites.sh security` → `{"suite":"security","count":5,"status":"passed"}`。
+  - `tests/run-ci-suites.sh integration` → `{"suite":"integration","count":11,"status":"passed"}`（10 套件+security-db；临时库创建/清理确认；CI_POSTGRES_URL=共享设施 25432）。
+  - 实测：无 Stripe 配置启动成功；webhook/checkout POST 503；GET checkout 302 降级；sign-in 62 连发→60×400+2×429（Retry-After:60）；SIGTERM→shutdown_complete→端口释放；EADDRINUSE→exit(1)。
+- **风险**：限流按 clientIp 键控依赖反代透传 x-real-ip/x-forwarded-for（与 core publicRateLimited 同模式）；未透传部署下 sign-in 共享桶 60/min 需调高。已记录审计 §5。
+- **环境事实**：测试/运行 tsx 用 `apps/workers/node_modules/.bin/tsx` + `TSX_TSCONFIG_PATH`（backend 无 tsx 依赖，根 lockfile 属 W4 不动）；CI 套件须 node22+无 .env（包装器已处理）。
+
+### 2026-12-31（第 1 段）
 - **任务**：Phase 1a 审计。
-- **产出**：`docs/refactor/notes/w2-audit.md`（端点核对表 + 问题清单 P-01…P-18 + 契约差异 D-01…D-04 + 冻结红线自查）。
-- **验证**：`pnpm --dir apps/backend exec tsc --noEmit` → exit 0（改造前基线）。DB 连通与版本核实（select version() → PostgreSQL 16.16）。Stripe 启动阻断实测复现（`new Stripe(undefined)` throws，backend tsx 启动即崩）。
-- **风险**：隧道断连需重试策略；CI 脚本 cleanCheckout 要求 node22 且目录无 .env——运行既有 CI 套件时需临时移开 .env 并用 node22 执行（已备好工具链）。
+- **产出**：`docs/refactor/notes/w2-audit.md`。
+- **验证**：tsc 基线绿；DB 连通（PostgreSQL 16.16，32 表）；Stripe 启动阻断复现。
+- **风险**：隧道断连需重试；CI 套件运行约束（已解决，见包装器）。

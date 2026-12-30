@@ -12,6 +12,9 @@ import { NextResponse, ensureTrustedOrigin } from '../http';
 import { getUser, setSession, clearSession } from '../auth';
 import { comparePasswords, hashPassword } from '../passwords';
 import { logActivity } from '../services/activity';
+import { enforceRateLimit } from '../rate-limit';
+import { clientIp } from '../ip';
+import { log } from '../logger';
 import { consumeSignupCode } from '@core/server/signup-email';
 import { issueSignupCode } from '@core/server/signup-email';
 import { lockBillingAccounts, mutateCredits } from '@core/server/credits-ledger';
@@ -33,6 +36,9 @@ const signInSchema = z.object({
 export async function signIn(request: Request): Promise<Response> {
   const originBlocked = ensureTrustedOrigin(request);
   if (originBlocked) return originBlocked;
+  // Brute-force foundation: per-IP sliding window plus a process-wide cap so
+  // spoofed forwarding headers cannot reset the per-key bucket.
+  enforceRateLimit({ name: 'sign-in', windowMs: 60_000, max: 60, globalMax: 600 }, clientIp(request));
   const raw = await request.json().catch(() => null);
   const parsed = signInSchema.safeParse(raw ?? {});
   if (!parsed.success) {
@@ -77,6 +83,9 @@ const signUpSchema = z.object({
 export async function signUp(request: Request): Promise<Response> {
   const originBlocked = ensureTrustedOrigin(request);
   if (originBlocked) return originBlocked;
+  // Account-creation abuse foundation. Email verification codes are already
+  // throttled per address in core; this adds an IP-level cap on top.
+  enforceRateLimit({ name: 'sign-up', windowMs: 60_000, max: 30, globalMax: 300 }, clientIp(request));
   const raw = await request.json().catch(() => null);
   const parsed = signUpSchema.safeParse(raw ?? {});
   if (!parsed.success) {
@@ -154,7 +163,7 @@ export async function signUp(request: Request): Promise<Response> {
       return { createdUser, verificationError: null };
     }));
   } catch (error) {
-    console.error('Failed to create user account.');
+    log('error', 'signup_transaction_failed', { error });
     return NextResponse.json({ error: 'Failed to create user. Please try again.', email });
   }
 
@@ -235,6 +244,4 @@ export async function signupCode(request: Request): Promise<Response> {
   }
 }
 
-export function clientIp(request: Request) {
-  return request.headers.get('x-real-ip') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-}
+export { clientIp } from '../ip';

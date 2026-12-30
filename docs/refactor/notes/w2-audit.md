@@ -182,3 +182,28 @@ SIGTERM 直接断连，DB 池不关。修复：停止接收→等在途≤10s→
 - 错误 body 保持 `{error: string}`；新增可选 `code` 字段仅在不破坏现有前端解析（只读 error）前提下引入——**本轮默认不加 code，除非监工批准**（保守）。
 - 各端点现状状态码语义（402/422/200+error/403-vs-401/404-vs-400）逐一保留，见 §2 表。
 - core 导出只 import 不修改；Python :8008 接口不触碰。
+
+## 5. Phase 1b 基座落地（2026-12-31）
+
+新增模块（均在 `apps/backend/src/`，未越界）：
+
+| 模块 | 职责 | 对应问题 |
+| --- | --- | --- |
+| `errors.ts` | `AppError` 层级（badRequest/unauthorized/forbidden/notFound/conflict/paymentRequired/unprocessable/rateLimited/unavailable/internal）+ `toErrorHttpResponse` 全局映射（识别 AppError/ZodError/@core 域错误 PaperTradeError·ModelSelectionError·AmountRangeError/23505，未知→泛化 500）。`ApiError` 保留为别名兼容旧导入。 | P-02 |
+| `logger.ts` | 结构化 JSON 日志（ts/level/msg/requestId/method/path/status/durationMs/userId?）；`SENSITIVE_KEY` 正则丢弃 cookie/token/secret/password/api_key/keyring/session/report/content/body/payload 字段；字符串截断 500；Error→{name,message,stack}（仅服务端）。级别由 `STOCKDEPTH_LOG_LEVEL` 控制，默认 info。 | P-03 |
+| `middleware.ts` | `resolveRequestId`（透传合法入站 `x-request-id`，否则 UUID）、`enforceBodyLimit`（Content-Length>1MB→413）、`baseResponseHeaders`（x-request-id + nosniff）、`logCompletion`（每请求一行，仅 pathname 不含 query）。 | P-03/P-14 |
+| `guards.ts` | 统一鉴权守卫：`requireUser`(401)/`optionalUser`(200+null)/`requireAdmin`(403，匿名亦 403，固化 D-03)/`requireSuperAdmin`(403)/`ensureTrustedOriginOrThrow`；成功后 `setRequestUserId` 供日志。 | P-05 |
+| `validate.ts` | zod 校验 helper：`parseBody`/`parseQuery`/`parseParams`/`parseWith`，400 带首条可读信息，支持各端点冻结的自定义文案。 | P-06 |
+| `rate-limit.ts` | 内存滑动窗口限流基座：每策略独立 per-key 窗口 + 独立全局 cap（避免跨端点预算串扰、支持不同窗口）；429+Retry-After；60s 清扫器（按各窗口裁剪，unref）；`resetRateLimits` 供停机/测试。 | P-07 |
+| `context.ts` | 扩展 `RequestContext`：requestId/startedAt/userId + `setRequestUserId`。 | P-03 |
+| `ip.ts` | `clientIp` 单一实现（x-real-ip → x-forwarded-for 首段，截断 80）。 | — |
+
+`server.ts` 改造：路由表统一经过中间件管线（request-id→body 限制→handler→全局错误映射→完成日志）；新增 `/api/health/ready`（DB `select 1`，2s 超时，失败 503）；`app.notFound`/`app.onError` 输出 `{error}` JSON；SIGTERM/SIGINT 优雅停机（停接收→等在途≤10s→`client.end()`）；unhandledRejection/uncaughtException→日志+停机；`server.on('error')`→exit(1)。
+
+限流推广（Phase 1b 先行两处敏感端点， foundation 可复用）：
+- `POST /api/auth/sign-in`：60/min/IP + 600/min 全局（暴力破解）。
+- `POST /api/auth/sign-up`：30/min/IP + 300/min 全局（批量建户；邮箱验证码已有 core 级限频，此为 IP 级叠加防御）。
+
+**调优备注（待监工知悉）**：限流按 `clientIp` 键控，依赖反代透传 `x-real-ip`/`x-forwarded-for`（与既有 core `publicRateLimited` 同一键控模式，契约已认可）。若部署未透传，所有请求落入 `unknown` 共享桶——sign-in 60/min 为共享上限，繁忙站点需调高或确保透传。Phase 2 将按路由重构逐步把守卫/校验/限流推广到其余敏感端点。
+
+P-01 修复：`services/stripe.ts` 改惰性 `getStripe()`（未配置时抛错，但所有调用点已被 `isStripeConfigured()` 门控或处于降级错误路径），backend 无 Stripe 密钥可正常启动（实测）。

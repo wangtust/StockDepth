@@ -39,16 +39,16 @@ export async function updateAccount(request: Request): Promise<Response> {
   const { name, email } = parsed.data;
 
   try {
-    await Promise.all([
-      db.update(users).set({ name, email }).where(eq(users.id, user.id)),
-      logActivity(user.id, ActivityType.UPDATE_ACCOUNT)
-    ]);
+    await db.update(users).set({ name, email }).where(eq(users.id, user.id));
   } catch (error) {
     if ((error as { code?: string }).code === '23505') {
       return NextResponse.json({ error: 'That email is already registered.' }, { status: 409 });
     }
     throw error;
   }
+  // Only record the activity once the update actually succeeded (P-12 fix:
+  // previously Promise.all logged the activity even on duplicate-email failure).
+  await logActivity(user.id, ActivityType.UPDATE_ACCOUNT);
 
   return NextResponse.json({ name, success: 'Account updated successfully.' });
 }

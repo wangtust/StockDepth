@@ -20,6 +20,7 @@ import {
   users
 } from '@core/db/schema';
 import { getDepthLabel } from '@core/analysis/pricing';
+import { log } from '../logger';
 
 const userIdSchema = z.coerce.number().int().positive();
 const concurrencySettingsSchema = z.object({
@@ -131,7 +132,7 @@ export async function createModelConfig(formData: FormData) {
     });
   } catch (error) {
     const code = (error as { code?: string }).code || 'unknown';
-    console.error('Model config persistence failed; database error code:', code);
+    log('error', 'model_config_persistence_failed', { dbErrorCode: code, error });
     return { error: 'The model test passed, but the configuration could not be saved. Try again later or ask an administrator to check the database.' };
   }
   return { success: 'Model config created.' };

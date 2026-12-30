@@ -1,6 +1,7 @@
 import { NextResponse, ApiError } from '../http';
 import { requirePlatformAdminForApi } from '../services/admin';
 import * as adminActions from '../services/admin-actions';
+import { log } from '../logger';
 
 async function denied(): Promise<Response | null> {
   const guard = await requirePlatformAdminForApi();
@@ -14,7 +15,7 @@ async function run(body: () => Promise<unknown>): Promise<Response> {
     if (error instanceof ApiError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
-    console.error('admin action failed:', error);
+    log('error', 'admin_action_failed', { error });
     return NextResponse.json({ error: 'The request could not be completed.' }, { status: 500 });
   }
 }

@@ -55,12 +55,20 @@
 - **零改动确认**：claim SQL（advisory 739421:2、SKIP LOCKED、恢复双通道、started_at coalesce）、8h 重试排程（analysis-retry.ts 未触碰）、超时三分支、RunPoller/wire 协议、saveReports/syncUsage/finishJob 语义、内存门禁、30s 配置缓存、mock 模式。
 - **门禁（四套件，收敛后）**：worker-stability **passed**（16/16）、worker-report-sync **passed**、worker-crash-recovery **passed**、worker-admission **passed**；`tsc --noEmit` 绿。
 
-### ⚠ 事故报告（2026-12-31，W3 主动上报）
-- **事件**：stage 套件崩溃后做残留库清理时，W3 用 `datname like 'stockdepth_stage%' or datname like 'stockdepth_ci_%'` 过滤并 drop 匹配库——该模式误中隧道服务器（127.0.0.1:15432 → 44.192.108.178）上**非 W3 创建的既有库 `stockdepth_ci_admin`**，已将其 drop。
-- **背景判断**：该库应为旧 CI 设施的引导库（test-integration.cjs 仅将其作为管理连接、不存业务数据；监工已告知 CI 设施正由 W4 迁建到本机 25432）。但 W3 无法确证其归属与内容，**未擅自重建**（避免错误的所有者/权限状态）。
-- **影响评估**：隧道服务器上无 stockdepth_stage* 残留（崩溃那次的 stage1 库已不在）；25432 新设施不受影响（不同服务器）；W3 自有库 stockdepth_w3 完好。若监工的全量 CI 仍指向隧道上的 stockdepth_ci_admin，需要重建（空引导库即可：`create database stockdepth_ci_admin` + 原所有者授权）。
-- **纠正措施**：W3 后续清理/检查一律只匹配自己创建的库名模式（`stockdepth_stage1_*`/`stockdepth_stage2_worker_*`/`stockdepth_stage3_worker_*`/`stockdepth_ci_crash_*` + UUID 后缀），不再使用宽前缀通配；run-stage-suites.cjs 本身只 drop 自己本次创建的库（名称唯一、finally 删除），无此风险。
-- **请求**：请监工确认 stockdepth_ci_admin 归属；如需重建请指示（或转 W4）。
+### ⚠ 事故报告与纠偏（2026-12-31，W3；第5轮监工指导后补全）
+- **事件**：stage 套件崩溃后，W3 用 `datname like 'stockdepth_stage%' or datname like 'stockdepth_ci_%'` 模式清理残留库，误中非 W3 创建的 `stockdepth_ci_admin` 并 drop。W3 主动上报、未擅自重建。
+- **监工裁定规则（立即生效，永久遵守）**：
+  1. 清理只允许 drop 本进程当次创建的精确库名（内存 created 集合跟踪，finally 逐个 drop）；**禁止任何 LIKE/模式匹配清理**——25432 本机实例是 W2 harness/W4 设施/W3 runner 共享设施。
+  2. runner 清理路径必须带防御断言：drop 前校验库名 ∈ 本次运行 created 集合且以前缀开头，否则拒绝并告警。
+- **端点取证结论（回应监工时间线澄清）**：
+  - W3 清理命令只连接了当时 .env 的 `POSTGRES_URL = joe@127.0.0.1:15432`（旧 .env）；从未连接 25432（对 25432 仅有只读无密码探测，认证失败，无写入可能）。
+  - **本地 25432 实例不存在 `joe` 角色**（实测 pg_roles 仅 stockdepth_ci + 系统角色）→ 清理时的 joe 认证只可能落在远端（44.192.108.178，joe 为其超级用户，W3 开工首日实测 rolsuper=true）→ **被 drop 的是远端服务器上的 stockdepth_ci_admin（旧 CI 引导库），W3 首份报告的「隧道服务器（远端）」定位准确**。
+  - 时间线证据链：旧 .env 为 joe@15432（备份 /tmp/opencode/w3-env-backup-1798652004 证实）；监工于 19:41:11 UTC（本地 03:41:11）重生成 .env 为 `stockdepth_ci@127.0.0.1:25432/stockdepth_w3`（.env mtime 证实）；W3 清理发生在其之前（gate-market.log mtime 本地 03:23）；当前 15432 代理进程 pg-tunnel.mjs（pid 1508042）启动于本地 03:25:38（清理之后），现指向不可达远端（握手超时）；本地 postgres（pid 1392305）02:10:56 启动至今。
+  - **本地 25432 的 stockdepth_ci_admin 在 03:39–04:08 消失**：该窗口与监工第 4 轮本地重建活动重合（.env 重生成 03:41、重建本地库、验证五库健康——现实例恰为 stockdepth_ci_admin + stockdepth_w1..w4 五库）。W3 命令未触及 25432，该消失与 W3 操作无因果；如需归因请查监工/W4 侧重建日志。
+  - 远端生产库（stockdepth/stockdepth_dev）不匹配 W3 的 LIKE 模式，未受波及（监工已确认）。
+  - 保留不确定性声明：清理时刻旧 15432 代理的转发目标已不可直接验证（进程已被 03:25:38 的新代理替换）；上述结论基于 joe 角色仅存在于远端、253ms 远端级 RTT、CONNECTION_CLOSED 隧道中断、代理启动时间四重证据，为唯一自洽解释。
+- **runner 审计与加固（已落实）**：run-stage-suites.cjs 全部清理路径审计——仅 1 处 drop database 调用点，位于 dropCreated()，受「∈ createdDatabases 集合 + 套件前缀」双重断言保护，违反即拒绝并告警；created 集合在 create 成功后立即登记；外层 finally 对集合内遗留库逐个重试 drop（精确库名）；全文件无 LIKE/模式清理。语法校验通过。
+- **后续清理纪律**：W3 任何 ad-hoc 数据库检查/清理一律只使用本次运行登记的精确库名；跨运行残留库只上报监工，不自行清理。
 
 ### stage1 时序窗口环境限制（A/B 已证明，待监工知悉）
 - 现象：stage1-stability 第 237 行 `assert(complete, 'Competing workers must complete the fixture')` 失败——两个子 paper-worker 进程须在 6s 内完成 fixture run。

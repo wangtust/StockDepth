@@ -8,10 +8,12 @@
 // assertion), drizzle migrations are applied, the suite runs under tsx with the
 // CI harness's environment overrides, and the database is dropped in finally.
 //
-// Admin connection: prefers CI_POSTGRES_URL or the shared local CI facility
-// (127.0.0.1:25432, stockdepth_ci/stockdepth_ci_admin — the interface
-// test-integration.cjs asserts, being built by W4); falls back to the worker's
-// own tunnel database (.env POSTGRES_URL) when the facility is unreachable.
+// Admin connection: CI_POSTGRES_URL when set, otherwise the .env
+// POSTGRES_URL (since the 2026-12-31 environment rebuild this is the shared
+// local 127.0.0.1:25432 facility: stockdepth_ci, with CREATE DATABASE rights;
+// the old 15432 remote tunnel and the password-less facility default are
+// obsolete). Suite databases are always created on that server with unique
+// names and dropped by exact name in finally.
 'use strict';
 const { createRequire } = require('node:module');
 const { randomUUID } = require('node:crypto');
@@ -30,15 +32,14 @@ const { migrate } = requireCore('drizzle-orm/postgres-js/migrator');
 // Load the root .env the same way the runtime does (dotenv does not override set vars).
 requireCore('dotenv').config({ path: path.join(root, '.env') });
 
-const CI_FACILITY_DEFAULT = 'postgres://stockdepth_ci@127.0.0.1:25432/stockdepth_ci_admin';
-
-function isDatabaseUrl(value) {
-  try {
-    const protocol = new URL(value).protocol;
-    return protocol === 'postgres:' || protocol === 'postgresql:';
-  } catch {
-    return false;
-  }
+// Admin connection for creating/disposing suite databases. Prefers
+// CI_POSTGRES_URL, then the worker's .env POSTGRES_URL (since the 2026-12-31
+// environment rebuild this is the shared local 127.0.0.1:25432 facility —
+// stockdepth_ci/stockdepth_w3 — which has CREATE DATABASE rights). Cleanup
+// discipline: only exact names created by this run are ever dropped.
+let adminUrl = new URL(process.env.CI_POSTGRES_URL || process.env.POSTGRES_URL || '');
+if (!(adminUrl.protocol === 'postgres:' || adminUrl.protocol === 'postgresql:')) {
+  throw new Error('CI_POSTGRES_URL/POSTGRES_URL must be a postgres URL');
 }
 
 async function reachable(url) {
@@ -47,14 +48,10 @@ async function reachable(url) {
 }
 
 async function pickAdminUrl() {
-  const preferred = new URL(process.env.CI_POSTGRES_URL || CI_FACILITY_DEFAULT);
-  if (await reachable(preferred)) return preferred;
-  console.error('[w3-stage-suites] CI facility unreachable (auth or down); trying tunnel');
-  const fallbackValue = process.env.POSTGRES_URL || '';
-  if (isDatabaseUrl(fallbackValue) && (await reachable(new URL(fallbackValue)))) {
-    return new URL(fallbackValue);
+  if (!(await reachable(adminUrl))) {
+    throw new Error('Configured admin database is unreachable');
   }
-  throw new Error('Neither the CI facility nor the tunnel database is reachable');
+  return adminUrl;
 }
 
 const tsxBin = path.join(workersDir, 'node_modules/.bin/tsx');
@@ -81,6 +78,12 @@ if (selected.length && activeSuites.length !== selected.length) {
 }
 
 const results = [];
+// Cleanup discipline (supervisor ruling, round 5): only exact database names
+// created by THIS run are ever dropped — tracked in memory, dropped one by one
+// in finally. Pattern/LIKE cleanup is forbidden: the local 25432 instance is
+// shared by the W2 harness, W4 facility and this runner.
+const createdDatabases = new Set();
+
 async function main() {
   const adminUrl = await pickAdminUrl();
   // The tunnel can drop mid-run (watchdog outside our control). A dead admin
@@ -103,11 +106,30 @@ async function main() {
       return await operation(admin);
     }
   }
+  // Defensive assertion: refuse to drop anything this run did not create,
+  // and require the suite prefix. Violations are loud, never silent.
+  async function dropCreated(database, prefix) {
+    if (!createdDatabases.has(database)) {
+      console.error(`[w3-stage-suites] REFUSED to drop ${database}: not created by this run`);
+      return;
+    }
+    if (!database.startsWith(prefix)) {
+      console.error(`[w3-stage-suites] REFUSED to drop ${database}: prefix mismatch (expected ${prefix}…)`);
+      return;
+    }
+    try {
+      await withAdmin(connection => connection.unsafe(`drop database if exists "${database}" with (force)`));
+      createdDatabases.delete(database);
+    } catch (error) {
+      console.error(`[w3-stage-suites] drop failed for ${database}:`, error instanceof Error ? error.message : error);
+    }
+  }
   try {
     for (const suite of activeSuites) {
       const database = suite.prefix + randomUUID().replaceAll('-', '');
       const started = Date.now();
       await withAdmin(connection => connection.unsafe(`create database "${database}"`));
+      createdDatabases.add(database);
       const suiteUrl = new URL(adminUrl); suiteUrl.pathname = '/' + database;
       const client = postgres(suiteUrl.toString(), { max: 1, idle_timeout: 0, onnotice() {} });
       try {
@@ -136,11 +158,18 @@ async function main() {
         console.error(`[w3-stage-suites] ${suite.name}: ${status} (${results[results.length - 1].durationMs}ms)`);
       } finally {
         try { await client.end(); } catch { /* already closed */ }
-        try { await withAdmin(connection => connection.unsafe(`drop database if exists "${database}" with (force)`)); } catch (error) { console.error(`[w3-stage-suites] drop failed:`, error instanceof Error ? error.message : error); }
+        await dropCreated(database, suite.prefix);
       }
     }
   } finally {
     clearTimeout(watchdog);
+    // Defensive sweep: anything a failure left in the created set is retried
+    // here (exact names only); failures warn loudly for the supervisor.
+    for (const database of [...createdDatabases]) {
+      const suite = suites.find(candidate => database.startsWith(candidate.prefix));
+      if (suite) await dropCreated(database, suite.prefix);
+      else console.error(`[w3-stage-suites] leftover created database not matching any suite prefix: ${database}`);
+    }
     try { await admin.end(); } catch { /* already closed */ }
     try { fs.rmSync(runtimeBin, { recursive: true, force: true }); } catch { /* best effort */ }
     console.log(JSON.stringify({ suite: 'w3-stage-suites', results }, null, 2));

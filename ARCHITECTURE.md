@@ -122,7 +122,7 @@ All services read the root `.env` (one file, mode 600, never committed).
 | `STOCKDEPTH_BACKEND_URL` | frontend | backend base for rewrites/proxy (default `http://127.0.0.1:8009`) |
 | `BACKEND_PORT` / `BACKEND_HOST` | backend | listen address (default `127.0.0.1:8009`) |
 | `STOCKDEPTH_API_URL` | workers, backend | engine base URL (default `http://127.0.0.1:8008`) |
-| `STOCKDEPTH_WEB_HOST/PORT` | engine | listen address (default `0.0.0.0:8008` in code; `.env.example` ships `127.0.0.1` — keep it) |
+| `STOCKDEPTH_WEB_HOST/PORT` | engine | listen address (default `127.0.0.1:8008`, loopback-only since W4 F11; containers/remote deployments set `STOCKDEPTH_WEB_HOST=0.0.0.0` explicitly — the Dockerfile does) |
 | `STOCKDEPTH_WEB_USERNAME/PASSWORD`, `STOCKDEPTH_API_USERNAME/PASSWORD` | engine, workers | engine Basic auth |
 | `STOCKDEPTH_RUNTIME_BIN` | `bin/stockdepth`, backend probes | runtime bin dir (python/node/pnpm/tsx) |
 | `STOCKDEPTH_MODEL_KEY_ID` / `STOCKDEPTH_MODEL_KEYRING` | backend, workers | model key encryption material |

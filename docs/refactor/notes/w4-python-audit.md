@@ -147,7 +147,7 @@ analyst_concurrency∈{1,2,4}、max_tool_rounds 1..20、memory_owner 正整数�
 | F7 | 错误无分类层级，`str(exc)` 直出可能带路径 | 低-中 | **已实施（1812bed）**：`api/errors.py` 分类 quota→rate_limit→upstream→validation→internal；internal 响应泛化+细节进服务日志；validation/provider 文案原样；runner 失败日志追加 (category=…) 后缀（`Analysis failed:` 标记保留）；{error} 形状与 400 状态码不变；可选 `code` 字段留待有消费方时再加 |
 | F8 | Dockerfile `python:3.12-slim` vs CI/lock 3.11 | 低 | **已实施（15858b2，监工批准）**：python:3.11-slim，与 lock/CI/sd311 实测一致 |
 | F9 | ThreadingHTTPServer 无请求读超时（慢速客户端占线程） | 低 | **已实施（13add56）**：Handler timeout=60（worker 客户端 30s abort 之上留裕量）；停滞客户端实测到点断开并记一行日志 |
-| F11 | server.py 代码默认 `STOCKDEPTH_WEB_HOST=0.0.0.0`，README 宣称默认 127.0.0.1（文档与代码不一致；Dockerfile 已显式 0.0.0.0 不受影响） | 中 | 代码默认改 127.0.0.1 与文档对齐；需要外暴的部署已显式设置该变量。待监工确认后实施 |
+| F11 | server.py 代码默认 `STOCKDEPTH_WEB_HOST=0.0.0.0`，README 宣称默认 127.0.0.1（文档与代码不一致；Dockerfile 已显式 0.0.0.0 不受影响） | 中 | **已实施（监工第 4 轮批准）**：默认改 127.0.0.1（`resolve_bind_host`，空值也回退 loopback 防 INADDR_ANY 误绑）；Dockerfile 显式设置不受影响；默认值行为单测 4 条；ARCHITECTURE/runbook 已记录 |
 | F10 | `usage.json`/报告写入无文件锁；同 run 并发写依赖单 runner 假设 | 低 | RunnerRegistry 已保证同 key 单进程；文档化该不变量即可，不加锁（避免过度工程） |
 
 **不做**：不重构 agents/workflows 业务逻辑；不改任何端点路径/字段语义；不动 REPORT_ORDER/REPORT_MAP（workers 按 key 消费）；不改 `usage.json` 结构（backend 消费）；不改 execution.json 冻结语义。

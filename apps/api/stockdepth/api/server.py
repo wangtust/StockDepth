@@ -547,9 +547,22 @@ class Handler(SimpleHTTPRequestHandler):
             json_response(self, {"error": public_error_message(category, message)}, 400)
 
 
+def resolve_bind_host(env: dict | None = None) -> str:
+    """Bind address for the engine listener (W4 F11).
+
+    Defaults to loopback only, matching README and `.env.example`; deployments
+    that must expose the engine set STOCKDEPTH_WEB_HOST explicitly (the
+    Dockerfile does exactly that). An empty value is treated as unset — an
+    empty host would otherwise bind INADDR_ANY, silently reopening the port.
+    """
+    source = os.environ if env is None else env
+    value = source.get("STOCKDEPTH_WEB_HOST", "")
+    return value if value.strip() else "127.0.0.1"
+
+
 def main() -> None:
     validate_server()
-    host = os.environ.get("STOCKDEPTH_WEB_HOST", "0.0.0.0")
+    host = resolve_bind_host()
     port = int(os.environ.get("STOCKDEPTH_WEB_PORT", "8008"))
     server = ThreadingHTTPServer((host, port), Handler)
     server.daemon_threads = True

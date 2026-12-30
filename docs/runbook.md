@@ -21,6 +21,10 @@
 | PostgreSQL | 外部 | 5432（开发隧道见 §5） | – |
 | CI 专用 PG16 | `scripts/ci/pg16-local.sh` | 25432（仅本机） | `~/.cache/stockdepth-ci-tools/pg.log` |
 
+引擎监听默认**仅回环**（`127.0.0.1:8008`，W4 F11 起；空值同样回退 loopback）。
+需要外暴的部署必须显式 `STOCKDEPTH_WEB_HOST=0.0.0.0`（Dockerfile 已显式设置）
+并同时设置 `STOCKDEPTH_WEB_PASSWORD` + 反向代理 TLS。
+
 并行开发端口分配（改造期，plan §6）：监工 3100/8100/8108；W1 3101/8101；
 W2 8102（web 3102）；W4 3104/8104/8109。
 

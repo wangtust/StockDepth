@@ -32,6 +32,15 @@ requireCore('dotenv').config({ path: path.join(root, '.env') });
 
 const CI_FACILITY_DEFAULT = 'postgres://stockdepth_ci@127.0.0.1:25432/stockdepth_ci_admin';
 
+function isDatabaseUrl(value) {
+  try {
+    const protocol = new URL(value).protocol;
+    return protocol === 'postgres:' || protocol === 'postgresql:';
+  } catch {
+    return false;
+  }
+}
+
 async function reachable(url) {
   const probe = postgres(url.toString(), { max: 1, connect_timeout: 4, onnotice() {} });
   try { await probe`select 1`; return true; } catch { return false; } finally { await probe.end({ timeout: 1 }).catch(() => {}); }
@@ -40,10 +49,10 @@ async function reachable(url) {
 async function pickAdminUrl() {
   const preferred = new URL(process.env.CI_POSTGRES_URL || CI_FACILITY_DEFAULT);
   if (await reachable(preferred)) return preferred;
-  const fallback = new URL(process.env.POSTGRES_URL || '');
-  if (fallback.protocol === 'postgres:' && (await reachable(fallback))) {
-    console.error('[w3-stage-suites] CI facility unreachable; falling back to .env POSTGRES_URL tunnel');
-    return fallback;
+  console.error('[w3-stage-suites] CI facility unreachable (auth or down); trying tunnel');
+  const fallbackValue = process.env.POSTGRES_URL || '';
+  if (isDatabaseUrl(fallbackValue) && (await reachable(new URL(fallbackValue)))) {
+    return new URL(fallbackValue);
   }
   throw new Error('Neither the CI facility nor the tunnel database is reachable');
 }
@@ -63,12 +72,20 @@ const suites = [
   { name: 'worker-admission', file: 'apps/workers/tests/stage3-admission.ts', prefix: 'stockdepth_stage3_worker_' },
 ];
 
+// Optional positional filters: `node run-stage-suites.cjs worker-stability …`
+const selected = process.argv.slice(2);
+const activeSuites = selected.length ? suites.filter(suite => selected.includes(suite.name)) : suites;
+if (selected.length && activeSuites.length !== selected.length) {
+  console.error('[w3-stage-suites] unknown suite filter; known:', suites.map(suite => suite.name).join(', '));
+  process.exit(2);
+}
+
 const results = [];
 async function main() {
   const adminUrl = await pickAdminUrl();
   const admin = postgres(adminUrl.toString(), { max: 1, connect_timeout: 10, onnotice() {} });
   try {
-    for (const suite of suites) {
+    for (const suite of activeSuites) {
       const database = suite.prefix + randomUUID().replaceAll('-', '');
       const started = Date.now();
       await admin.unsafe(`create database "${database}"`);

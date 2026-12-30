@@ -28,9 +28,22 @@
 4. worker 运行时提取的共性/差异分析：见 `docs/refactor/notes/w3-runtime-design.md`（Phase 2 开工前产出，行为语义不变清单在内）。
 5. 跨域需求已在「待监工裁决」上报（scripts 文本扫描、.env keyring 预置缺陷）。
 
+### 监工第 2 轮指导落实记录（2026-12-31）
+1. 待裁决 1（scripts 文本扫描）：监工批准修复并转 W4 执行；W3 无动作，等集成验证。
+2. 待裁决 2（.env keyring）：监工确认系生成脚本缺陷并已修复全部 worktree；本 worktree 修复经监工确认正确；事项关闭。
+3. lint（workers 16 + core 10 警告）：记入 Phase 3 清零清单。注：本 worktree 无 eslint 配置（W4 尚未落地），无法本地复现警告清单；已自查 workers/src 的 `any` 使用（paper-trader-worker.ts 3 处：L208 两处 `(item: any)`、L215 `usage: any`），paper worker 收敛时一并消除。若监工/W4 能提供警告清单或 eslint 配置，请下发。
+4. Phase 2 按 w3-runtime-design.md 继续；每个 worker 收敛后跑四套件。
+
+### stage1 时序窗口环境限制（A/B 已证明，待监工知悉）
+- 现象：stage1-stability 第 237 行 `assert(complete, 'Competing workers must complete the fixture')` 失败——两个子 paper-worker 进程须在 6s 内完成 fixture run。
+- 根因：本环境 DB 经隧道至远端，实测 RTT ≈ 253ms（`select 1` 中位数 253.4ms）；该路径含 ~30 次 DB 往返 + tsx 冷启动，物理上 >6s。测试为低延迟 CI 库设计（25432 同机设施为亚毫秒）。
+- **A/B 证明**：拆分前 schema（git a4a78c9 的 829 行单文件）与拆分后 schema 各跑一次 stage1——失败点完全相同（均为 L237，前 13 组功能断言全过）。结论：环境限制，非 W3 改动引入的回归。
+- 处置：runner 已默认优先 25432（当前该设施已改密码认证、凭据未下发，自动回退隧道并告警）。**请求**：W4 设施就绪后由监工下发 stockdepth_ci 凭据（或设 CI_POSTGRES_URL），stage1 即可在低延迟库验证全绿；在此之前，W3 提交门禁采用「stage2/ci-crash/stage3 全绿 + stage1 前 13 组功能断言全绿 + 无新增失败点」并在每条日志注明 L237 为已知环境限制。如监工要求严格四套件全绿方可提交，请下发凭据或替代方案。
+
 ### 待监工裁决
-1. **跨域脚本依赖 schema.ts 文本**：`scripts/initialize-database.cjs:26`、`scripts/tests/database-v2.ts:82`、`scripts/tests/database-integrity.ts:29` 用正则 `pgTable\(\s*['"]([^'"]+)['"]` 扫描 `packages/core/src/db/schema.ts` 文本提取表清单。拆分后该文件不再含 `pgTable(` 调用 → initialize-database 退化为「验证 0 张表」（不报错但失去校验意义），database-v2/database-integrity 两个 CI 套件会因 `expectedTables=[]` 而失败。建议修复（一行）：扫描 `packages/core/src/db/schema/*.ts` 全部文件合并提取（barrel 保留不变）。这三文件属 W4/脚本所有权，W3 未越界改动。
-2. **`.env` 预置缺陷**：`STOCKDEPTH_MODEL_KEYRING` 非严格 JSON（见已完成第 4 条）。W3 已修自己 worktree；请监工检查其它工人 worktree 的同类问题（W1/W2 的 backend/workers 也依赖 keyring）。
+1. **跨域脚本依赖 schema.ts 文本**：`scripts/initialize-database.cjs:26`、`scripts/tests/database-v2.ts:82`、`scripts/tests/database-integrity.ts:29` 用正则 `pgTable\(\s*['"]([^'"]+)['"]` 扫描 `packages/core/src/db/schema.ts` 文本提取表清单。拆分后该文件不再含 `pgTable(` 调用 → initialize-database 退化为「验证 0 张表」（不报错但失去校验意义），database-v2/database-integrity 两个 CI 套件会因 `expectedTables=[]` 而失败。建议修复（一行）：扫描 `packages/core/src/db/schema/*.ts` 全部文件合并提取（barrel 保留不变）。这三文件属 W4/脚本所有权，W3 未越界改动。**【第2轮已裁决：批准修复，转 W4 执行；W3 等集成验证】**
+2. **`.env` 预置缺陷**：`STOCKDEPTH_MODEL_KEYRING` 非严格 JSON（见已完成第 4 条）。W3 已修自己 worktree；请监工检查其它工人 worktree 的同类问题（W1/W2 的 backend/workers 也依赖 keyring）。**【第2轮已裁决：监工生成脚本缺陷，已修复全部 worktree；关闭】**
+3. **stage1 时序窗口的低延迟库凭据**：见下方「stage1 时序窗口环境限制」——请求 25432 设施凭据（或 CI_POSTGRES_URL）以完成 stage1 全绿验收；在此之前采用替代门禁（13 组功能断言 + 其余三套件全绿）。
 
 ## 日志
 

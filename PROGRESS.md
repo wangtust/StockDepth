@@ -64,3 +64,5 @@
   - 已确认 9587c41 提交本身 tsc 绿（监工抽样为 WIP 中途态）。
 - **W4 lint 转办修复**（2026-12-31）：`lib/analysis/progress-events.ts:21`、`middleware.ts:55` prefer-const → `const`。Phase 3 目标：包内 12 条 web lint 警告清零。
 - **监工第 2 轮处理**（2026-12-31）：(a) 确认 9587c41 本身 tsc 绿（stash 验证），抽样报错为 WIP 中途态；(b) features/analysis 镜像类型按后端实际响应修正（JobDetailJob/StatusJobSource/publicId 可空/token 可空）；(c) 本轮起每次提交前 tsc+相关套件；W4 两处 prefer-const 已修；范式页三绿后提交检查点。
+- **范式页端到端演示**（2026-12-31）：本地栈 backend:8101（tsx，STRIPE_SECRET_KEY 本地 dummy）+ web:3101（next dev）+ mock analysis worker。scratch 库 stockdepth_w1 种入带加密演示密钥的 model config（versions 行触发器不可变 → 密钥必须在 INSERT 时写入；监工的旧 config id=1 为 is_active=false，未动它）。E2E 驱动：登录→建任务（扣积分 10→9）→mock worker 完成→报告（market/news/decision）可读取 → **E2E OK**。浏览器冒烟：真实页面渲染 DEMO 任务与报告，390 宽横向溢出 0 px；after 截图存 `docs/refactor/notes/w1-shots/analysis-after-{1440,390}.png`。
+  - 截图注意：左下角 "N" 圆泡为 **Next.js dev-mode 指示器**（仅 `next dev` 存在，生产构建无），非产品缺陷；Phase 3 截图需知悉。

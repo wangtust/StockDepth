@@ -126,8 +126,8 @@ analyst_concurrency∈{1,2,4}、max_tool_rounds 1..20、memory_owner 正整数�
 | 客户端 | 超时 | 重试/退避 | 备注 |
 | --- | --- | --- | --- |
 | LLM·OpenAI 兼容（openai_client） | `timeout=600` setdefault（仅 openai-compatible 分支显式；其余依赖 kwargs/SDK 默认） | `max_retries` 默认 2（rate_limit.provider_runtime_options，0..5 校验）+ ProviderRateLimiter（RPM，文件锁）+ RequestGate（并发闸，wait_timeout=timeout） | trading_graph 统一校验 timeout∈(0,3600]、retries∈[0,5] |
-| LLM·Anthropic/Google/Azure | 无显式默认（依赖 SDK；kwargs 可透传 timeout/max_retries） | 同上运行时选项 | 与 openai-compatible 分支不对称，见 F4 |
-| Alpha Vantage（alpha_vantage_common） | **无超时** ⚠ | 无重试；仅响应内 "Information" 字段判限流 | **F1：requests.get 无 timeout，可挂死 runner 线程** |
+| LLM·Anthropic/Google/Azure | 直接构造无回退默认（显式 None 禁用 SDK 默认）；runner 路径经 trading_graph timeout=600 生效 | 同上运行时选项 | F4 已补 setdefault 回退（2026-12-31） |
+| Alpha Vantage（alpha_vantage_common） | ~~无超时~~ **已修（F1，2026-12-31）**：(5, 30)s 有界超时 | 瞬时网络错误 1 次有界重试（0.5s 退避）；HTTP 状态/限流不重试 | 响应内 "Information" 字段判限流 → AlphaVantageRateLimitError |
 | 东财/巨潮（chinese_market） | 8–12s | 无 | 异常吞掉返回空 |
 | reddit / stocktwits（urllib） | 10s | 无 | 优雅降级 |
 | yfinance（market_adapter） | 15s | 无 | |
@@ -141,12 +141,13 @@ analyst_concurrency∈{1,2,4}、max_tool_rounds 1..20、memory_owner 正整数�
 | F1 | `alpha_vantage_common._make_api_request` 的 `requests.get` 无 timeout | 高（可挂死分析线程） | 加 `timeout=(5, 30)` 类有界超时 + 至多 1 次幂等重试（GET）；保持异常类型兼容 |
 | F2 | 静态服务暴露 `stockdepth/api` 全部文件（含 .py 源码、__pycache__）；且无密码时鉴权全开 | 中（内网服务，Basic 已配时仅认证用户可见） | 静态服务白名单化（index.html/app.js/style.css/favicon），其余 404；不改 /api/* |
 | F3 | `read_json_body` 无 Content-Length 上限 | 低 | 加上限（如 2 MiB，远超合法 payload）返回 400 |
-| F4 | 代码默认 `STOCKDEPTH_WEB_HOST=0.0.0.0`，README 宣称默认 127.0.0.1；Anthropic/Google/Azure 客户端无 timeout 默认值（与 openai-compatible 不对称） | 中 | 默认 host 改 127.0.0.1（Dockerfile 已显式 0.0.0.0，不受影响）；为三家客户端补 `timeout=600`/`max_retries` setdefault（与现有分支同款，kwargs 优先） |
+| F4 | ~~Anthropic/Google/Azure 客户端无 timeout 默认值~~ **实证修正（2026-12-31）**：langchain 各客户端的 `timeout` kwarg 经字段 alias/真实字段生效（ChatOpenAI/Azure→`request_timeout` alias=timeout；ChatAnthropic→`default_request_timeout` alias=timeout；ChatGoogle→真实 `timeout` 字段），trading_graph 的 600s 预算在 SaaS 路径**有效**；显式 `None` 才会禁用 SDK 默认。真实缺口＝**直接构造（CLI 等）无 timeout 回退默认**（openai-compatible 分支原有 setdefault 即此模式） | 中 | 四家客户端 get_llm 统一 `setdefault("timeout", 600)` 回退（caller 显式值优先；SaaS 路径 no-op）——**已实施** |
 | F5 | 配置分散、无启动 fail-fast 汇总 | 中 | 新增 `stockdepth/runtime_env.py`：集中声明 server/runner 启动所需 env、类型与范围校验，启动时一次性校验并报错（不改变各变量语义；只增不改） |
 | F6 | 无结构化日志；server 访问日志手写 | 低 | runner 侧加 JSON lines 可选开关（默认关，保持现格式——失败标记字符串原样保留）；server 访问日志加方法/路径/状态/耗时一行式（不记 body/凭据） |
 | F7 | 错误无分类层级，`str(exc)` 直出可能带路径 | 低-中 | 内部异常分类（validation/upstream-quota/upstream-rate-limit/internal）仅用于日志与可选 `code` 附加字段（additive，workers 只读 `error`，兼容）；internal 类错误消息泛化 |
 | F8 | Dockerfile `python:3.12-slim` vs CI/lock 3.11 | 低 | 改 `python:3.11-slim` 对齐（需监工知会部署侧） |
 | F9 | ThreadingHTTPServer 无请求读超时（慢速客户端占线程） | 低 | Handler 设 `timeout` 属性（如 60s）；内部服务风险低，属顺手加固 |
+| F11 | server.py 代码默认 `STOCKDEPTH_WEB_HOST=0.0.0.0`，README 宣称默认 127.0.0.1（文档与代码不一致；Dockerfile 已显式 0.0.0.0 不受影响） | 中 | 代码默认改 127.0.0.1 与文档对齐；需要外暴的部署已显式设置该变量。待监工确认后实施 |
 | F10 | `usage.json`/报告写入无文件锁；同 run 并发写依赖单 runner 假设 | 低 | RunnerRegistry 已保证同 key 单进程；文档化该不变量即可，不加锁（避免过度工程） |
 
 **不做**：不重构 agents/workflows 业务逻辑；不改任何端点路径/字段语义；不动 REPORT_ORDER/REPORT_MAP（workers 按 key 消费）；不改 `usage.json` 结构（backend 消费）；不改 execution.json 冻结语义。

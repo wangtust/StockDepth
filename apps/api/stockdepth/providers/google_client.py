@@ -36,6 +36,10 @@ class GoogleClient(BaseLLMClient):
             if key in self.kwargs:
                 llm_kwargs[key] = self.kwargs[key]
 
+        # Fallback deadline for direct construction; the runner path always
+        # supplies an explicit timeout, where this is a no-op.
+        llm_kwargs.setdefault("timeout", 600)
+
         # Unified api_key maps to provider-specific google_api_key
         google_api_key = self.kwargs.get("api_key") or self.kwargs.get("google_api_key")
         if google_api_key:

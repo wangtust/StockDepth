@@ -23,7 +23,11 @@
 ## 看板
 
 ### 进行中
-- Phase 2 域迁移准备：集成 characterization 套件（`tests/integration/`，真实后端+临时库@CI PG 25432）。harness 已建；core/auth 两域 characterization 编写中→跑通后作为迁移前基线，再按 auth → account → analysis/jobs → market → paper → admin 逐域重构。
+- Phase 2 域迁移：**account 域**（下一个）。auth 域已完成（见下）。
+
+### 域迁移进度（wire diff 对照 `tests/integration/__baseline__/pre-migration.json`）
+- ✅ **auth**：路由薄化（业务入 `services/authentication.ts`：authenticate/signUpAccount/publicUser），入参 zod，错误走 AppError/全局 handler，wire diff **CLEAN（48 端点）**，auth characterization 11/11，单测 28/28，test-security 5/5。
+- ⬜ account → analysis/jobs → market → paper → admin（按序）。
 
 ### 阻塞
 - （无）
@@ -48,6 +52,19 @@
 - （无——第 1 轮全部关闭；P-09 保守修复方案见上，如认为应提前处理请指示）
 
 ## 日志
+
+### 2026-12-31（第 4 段）
+- **任务**：Phase 2 auth 域迁移（第 1 个域）。
+- **产出**：新增 `services/authentication.ts`（authenticate/findActiveUserByEmail/verifyPassword/signUpAccount 事务/publicUser）；重写 `routes/auth.ts` 为薄路由（origin 守卫、限流、zod 解析、调用 service、映射冻结响应形状；checkout 分支抽公共 helper）。SQL/业务全部移出路由。
+- **wire 保真**：signIn 401 `{error,email}`、signUp 200+`{error,email}` 表单式、signupCode 严格 origin、session/user/account 200+null —— 逐一保留。
+- **验证**：`tsc --noEmit` 绿；auth characterization 11/11；snapshot wire diff **CLEAN（48 端点，updatedAt 等易变字段已占位符化）**；单测 28/28；`test-security.cjs` 5/5。
+- **备注**：signUp 校验失败保持 200+error（非 400），故该路由显式 safeParse 而非 parseBody（冻结 wire 优先于 helper 统一）；publicUser 经 routes/auth.ts 再导出，account.ts 导入暂不动（下一域处理）。
+
+### 2026-12-31（第 3 段）
+- **任务**：Phase 2 前置——集成 characterization 套件 + wire 基线。
+- **产出**：`tests/integration/harness.ts`（临时库创建/迁移/种子/真实后端子进程/cookie 客户端/优雅 teardown）、`core.test.ts`（6）、`auth.test.ts`（11）、`snapshot.ts`（capture/compare wire 快照工具）、`__baseline__/pre-migration.json`（48 端点基线，已扫描无敏感物）。
+- **验证**：`tsx --test tests/integration/core.test.ts tests/integration/auth.test.ts` → 17 pass / 0 fail（~2.7s，含两次后端冷启动）；snapshot capture → 48 端点（24×200/1×303/7×400/6×401/3×403/5×404/2×503）；compare 自校验 → CLEAN。
+- **风险/备注**：集成测试依赖共享 CI PG（25432）；不可用时应跳过而非失败（harness 现有 connectWithRetry，后续加 skip 守卫）。种子邮箱固定合成值，每轮独立临时库无冲突。
 
 ### 2026-12-31（第 2 段）
 - **任务**：Phase 1b 基座 + 监工第 1 轮指导落实。

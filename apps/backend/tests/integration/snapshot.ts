@@ -13,7 +13,7 @@ interface SnapshotRequest {
   key: string;
   method: string;
   path: string;
-  auth?: 'anon' | 'member' | 'admin';
+  auth?: 'member' | 'admin';
   body?: unknown;
   headers?: Record<string, string>;
 }
@@ -119,19 +119,38 @@ async function capture(): Promise<SnapshotEntry[]> {
   return entries;
 }
 
+const VOLATILE_TS = new Set([
+  'updatedAt', 'updated_at', 'createdAt', 'created_at', 'publishedAt', 'published_at',
+  'completedAt', 'completed_at', 'startedAt', 'started_at', 'expiresAt', 'expires_at',
+  'timestamp', 'lastSentAt', 'last_sent_at'
+]);
+
+/** Recursively replace volatile timestamp values with a placeholder (keep keys). */
+function placeholderTimestamps(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(placeholderTimestamps);
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      out[key] = VOLATILE_TS.has(key) ? '<ts>' : placeholderTimestamps(item);
+    }
+    return out;
+  }
+  return value;
+}
+
 function normalize(entries: SnapshotEntry[]): Record<string, SnapshotEntry> {
-  // Volatile fields that legitimately differ per run are excluded from diffing.
   const out: Record<string, SnapshotEntry> = {};
   for (const entry of entries) {
-    const clone: SnapshotEntry = { ...entry, body: JSON.parse(JSON.stringify(entry.body ?? null)), headers: { ...entry.headers } };
+    const clone: SnapshotEntry = { ...entry, body: placeholderTimestamps(JSON.parse(JSON.stringify(entry.body ?? null))) as unknown, headers: { ...entry.headers } };
     if (clone.key === 'account-session' || clone.key === 'account-user' || clone.key === 'account-me') {
       const user = clone.body as Record<string, unknown> | null;
       if (user && typeof user === 'object') {
-        for (const volatile of ['id', 'createdAt', 'created_at', 'updatedAt', 'updated_at', 'inviteCode', 'invite_code']) delete user[volatile];
+        // Per-run random/sequential identifiers are not wire-relevant.
+        for (const volatile of ['id', 'inviteCode', 'invite_code']) delete user[volatile];
       }
     }
     if (clone.key === 'admin-overview' || clone.key === 'admin-users' || clone.key === 'admin-accounts' || clone.key === 'admin-jobs') {
-      clone.body = Array.isArray(clone.body) ? clone.body : summarize(clone.body);
+      clone.body = summarize(clone.body);
     }
     out[clone.key] = clone;
   }

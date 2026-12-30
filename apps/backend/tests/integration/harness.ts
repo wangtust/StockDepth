@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import net from 'node:net';
@@ -123,15 +123,16 @@ export async function startTestBackend(): Promise<TestBackend> {
   const suiteURLString = suiteUrl.toString();
 
   const sql = postgres(suiteURLString, { max: 3, onnotice() {} });
-  let backend: ChildProcessWithoutNullStreams | undefined;
+  let backend: ChildProcess | undefined;
   let baseUrl = '';
 
   const cleanup = async () => {
-    if (backend && backend.exitCode === null) {
-      backend.kill('SIGTERM');
+    const proc = backend;
+    if (proc && proc.exitCode === null) {
+      proc.kill('SIGTERM');
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(() => { try { backend?.kill('SIGKILL'); } catch {} resolve(); }, 12_000);
-        backend.once('exit', () => { clearTimeout(timer); resolve(); });
+        const timer = setTimeout(() => { try { proc.kill('SIGKILL'); } catch {} resolve(); }, 12_000);
+        proc.once('exit', () => { clearTimeout(timer); resolve(); });
       });
     }
     await sql.end({ timeout: 3 }).catch(() => {});
@@ -172,11 +173,11 @@ export async function startTestBackend(): Promise<TestBackend> {
         STOCKDEPTH_MAX_BODY_BYTES: '1048576'
       },
       stdio: ['ignore', 'pipe', 'pipe']
-    }) as ChildProcessWithoutNullStreams;
+    });
 
     const backendLogs: string[] = [];
-    backend.stdout.on('data', (chunk) => backendLogs.push(String(chunk)));
-    backend.stderr.on('data', (chunk) => backendLogs.push(String(chunk)));
+    backend.stdout?.on('data', (chunk) => backendLogs.push(String(chunk)));
+    backend.stderr?.on('data', (chunk) => backendLogs.push(String(chunk)));
 
     // Wait for readiness (also proves the DB pool connects).
     const deadline = Date.now() + 20_000;

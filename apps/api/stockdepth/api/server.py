@@ -302,11 +302,28 @@ def tail_file(path: Path, max_bytes: int = 16000) -> str:
 
 
 class Handler(SimpleHTTPRequestHandler):
+    # Bound a stalled/slow client so it cannot pin a server thread forever
+    # (socket-level read/write timeout; HTTP/1.0 closes the connection after).
+    # The worker client aborts at 30s, so 60s is generous.
+    timeout = 60
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(WEB_DIR), **kwargs)
 
+    def handle_one_request(self) -> None:
+        self._request_started = time.monotonic()
+        super().handle_one_request()
+
     def log_message(self, format: str, *args) -> None:
-        sys.stderr.write("[%s] %s\n" % (time.strftime("%H:%M:%S"), format % args))
+        sys.stderr.write("[%s] %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), format % args))
+
+    def log_request(self, code='-', size='-') -> None:
+        # One-line access log: request line, status, bytes, duration. Never
+        # logs bodies or headers, so credentials and report content stay out
+        # of the service log.
+        started = getattr(self, '_request_started', None)
+        duration = ' {:.0f}ms'.format((time.monotonic() - started) * 1000) if started else ''
+        self.log_message('"%s" %s %s%s', self.requestline, str(code), str(size), duration)
 
     def do_GET(self) -> None:
         if not authenticated(self):

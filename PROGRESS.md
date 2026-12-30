@@ -7,10 +7,14 @@
 ## 看板
 
 ### 进行中
-- [2026-12-31] Phase 4b：E2E 冒烟脚本（stockdepth_w4，端口 8104/3104）
+- [2026-12-31] F11（监工第 4 轮已批准）：server.py 默认 bind 0.0.0.0→127.0.0.1 + 默认值单测 + runbook/ARCHITECTURE 记录
+- [2026-12-31] Phase 4b：E2E 冒烟（stockdepth_w4，8104/3104，登录→建任务→看报告→组合交易；mock 引擎不外呼）
 
 ### 阻塞
 （无）
+
+### 已完成（监工第 5 轮指导后）
+- [2026-12-31] **pg16-local.sh 自愈断言（第 5 轮待办 #1，优先项）**：start/status 均验证 `stockdepth_ci` 角色 + `stockdepth_ci_admin` 库 + 约定密码，缺失自动重建（库：CREATE DATABASE OWNER；密码：trust socket 重置；角色：单用户模式重建——纵深防御，实测 PostgreSQL 拒绝 DROP/REASSIGN 引导角色故误操作不可达）。实测：删库→自动重建 ✓、密码漂移→自动重置 ✓、自愈后 test-integration **11/11（29s）** ✓。w4-ci-pg.md §3/§5/§6 更新（含 LIKE 通配符清理禁令）。
 
 ### 已完成（Phase 4a，第 2 轮指导后）
 - [2026-12-31] **Phase 4a 文档**：
@@ -53,6 +57,7 @@
 4. ~~lint 基线消化~~ **已裁决**：apps/web 2 条 prefer-const 转 W1；其余 46 条按包消化（Phase 3 目标清零）；**集成时 W4 复跑 lint 并把 --max-warnings 下调至实际值**（待办，集成阶段）。
 5. **Python 加固裁决#5 已批复**：F2 批准黑名单式收窄（拒绝 .py/__pycache__/隐藏文件，白名单暂不做）；F8 批准 Dockerfile 对齐 3.11；Phase 3 顺序批准。F2/F8 实施中。
 6. **（新，低优先）schema-tables fixture 单测是否挂 CI**：目前独立运行（`node scripts/tests/schema-tables.test.cjs`），未挂任何 workflow；间接保障＝integration job 的 database-v2/integrity 套件已改用扫描器（坏扫描器会使其失败）。是否纳入 test-security 套件列表或 phase1 workflow 请指示。
+7. **（第 5 轮新观察，请核实）本机 CI 实例（25432）上存在 stockdepth_w1..w4 四个已迁移库**（各 32 表+1 admin，疑似各工人 .env 初始化产物；正常应在远端隧道集群）。可能是事故窗口（隧道中断）应急指向所致。W4 未触碰；请核实归属与去留（清理时逐个点名 drop，勿用 LIKE 前缀通配）。详见 w4-ci-pg.md §6。
 
 ## 日志
 
@@ -85,3 +90,7 @@
 - 待办（监工排期）：集成时复跑 lint 下调 --max-warnings（裁决#4）；Phase 4 runbook+ADR 收编 node22/.env 门禁说明（裁决#2）；收尾 apps/backend 加 tsx devDep（集成预备#5）。
 - **Phase 3 收尾完成**：F2 黑名单收窄（bad9416）+ F8 Dockerfile 3.11（15858b2）。F2 首版 translate_path 漏了 path 参数（TypeError）且误伤 `~/.local` 祖先隐藏目录——修正为「仅对服务相对路径判定」并补 23 单测 + live 冒烟（源码/pycache/.env→404，viewer 资产/api→200，0 traceback）。审计文档 §7/§9 已回写实施状态与提交号。test-python **399 passed**。Phase 3（F1–F9）全部落地，wire 零变更。
 - 下一步：Phase 4a 文档（ARCHITECTURE.md 重写、docs/adr/、runbook），随后 4b E2E 冒烟。
+### 2026-12-31（监工第 5 轮指导后）
+- 注：第 3/4 轮消息原文未送达本会话，第 5 轮已完整转述三项待办要求，按转述执行。
+- **pg16-local.sh 自愈**（待办 #1）：重写脚本，start/status 统一走 ensure_facility（角色/库/密码三断言+自动重建，修复只碰 stockdepth_ci 角色与 stockdepth_ci_admin 库）。实测三路径（删库重建/密码重置/角色分支纵深防御）+ 自愈后集成 11/11。发现并记录：PostgreSQL 保护引导角色不被 DROP/REASSIGN（角色缺失误操作不可达）；本机实例存在 stockdepth_w1..w4 迁移库（非 W4 所为，未触碰，已上报待裁决 #7）。
+- 下一步：F11（待办 #2，已批准）→ Phase 4b E2E（待办 #3）。

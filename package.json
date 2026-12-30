@@ -2,7 +2,9 @@
   "name": "stockdepth",
   "private": true,
   "packageManager": "pnpm@12.11.2",
-  "engines": { "node": "22.x" },
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "ci:env": "python3.11 scripts/ci/env-install.py",
     "dev": "pnpm --dir apps/web dev",
@@ -11,6 +13,22 @@
     "stop": "./bin/stockdepth stop",
     "status": "./bin/stockdepth status",
     "check:web": "pnpm --dir apps/web exec tsc --noEmit",
-    "check:workers": "pnpm --dir apps/workers check"
+    "check:workers": "pnpm --dir apps/workers check",
+    "check:backend": "pnpm --dir apps/backend exec tsc --noEmit",
+    "check:all": "pnpm --dir apps/web exec tsc --noEmit --incremental false && pnpm --dir apps/workers exec tsc --noEmit --incremental false && pnpm --dir apps/backend exec tsc --noEmit",
+    "lint": "eslint . --max-warnings 48",
+    "test:python": "python3.11 scripts/ci/test-python.py",
+    "test:frontend": "node scripts/ci/test-frontend.cjs",
+    "test:security": "node scripts/ci/test-security.cjs",
+    "test:integration": "node scripts/ci/test-integration.cjs",
+    "test:offline": "pnpm run test:python && pnpm run test:security && pnpm run test:frontend",
+    "test": "pnpm run test:offline"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@next/eslint-plugin-next": "15.5.28",
+    "eslint": "9.39.5",
+    "globals": "^17.15.1",
+    "typescript-eslint": "8.79.0"
   }
 }

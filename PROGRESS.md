@@ -5,7 +5,7 @@
 ## 看板
 
 ### 进行中
-- （无）
+- **Phase 2c：analysis-worker 收敛到共享运行时**（最后一个 worker；claim SQL/恢复双通道/8h 重试排程/超时三分支零改动，仅换日志/心跳/停机/指标/配置读取）。
 
 ### 阻塞
 - （无）
@@ -13,6 +13,7 @@
 ### 已完成
 - **Phase 1a 审计**：`docs/refactor/notes/w3-audit.md`（core 38 模块 + workers 14 文件清单、引用面、导出面、问题分级 P1–P3、claim/重试/模型固定机制正确性结论）。
 - **Phase 1b schema 模块化**：`packages/core/src/db/schema.ts`（829 行）拆为 `db/schema/{users-billing,analysis,market,paper,platform,relations,cents}.ts`；barrel re-export，具名导出集合 74/74 不变；drizzle-kit 验证「No schema changes」（DDL 零变化）；web/backend/workers 三包 tsc 全绿；运行时冒烟（32 表/13 relations/跨域查询/关系 API）通过。
+- **Phase 2a/2b（部分）：worker 共享运行时 + market/paper 收敛**——runtime 原语六件（logger/backoff/heartbeat/shutdown/metrics/config）；market-worker、paper-trader-worker 已收敛；四套件门禁全绿（stage1 16/16）。详见日志。
 - **本地 stage 套件执行器**：`apps/workers/tests/run-stage-suites.cjs`。用途：在 W3 重构循环里本地执行 `apps/workers/tests/` 下四个 stage 套件（stage1-stability/stage2-sync/ci-crash-recovery/stage3-admission）。与 `scripts/ci/test-integration.cjs`（W4 所有权、CI 权威门禁）的关系：同一套「唯一命名临时库 → drizzle migrate → tsx 执行 → finally drop」纪律与环境覆盖（STOCKDEPTH_API_URL=127.0.0.1:1、PAPER_TRADER_MODEL_TIMEOUT_MS=500、PAPER_TRADER_AUTO_EXECUTE=false、STOCKDEPTH_RUNTIME_BIN 符号链接 tsx/python）；差异仅在于本 runner 只跑 workers 套件、且管理连接优先用监工指定的本机共享 CI 设施 `CI_POSTGRES_URL`（默认 `postgres://stockdepth_ci@127.0.0.1:25432/stockdepth_ci_admin`，W4 在建；已实测 PG16.0.16、stockdepth_ci 可 CREATE/DROP DATABASE），不可达时回退 .env 隧道库并告警。
 - **环境修复**：`.env` 的 `STOCKDEPTH_MODEL_KEYRING` 原为非法 JSON（`{id:key}` 无引号），已原地修复为严格 JSON（密钥材料未变，备份在 /tmp/opencode/w3-env-backup-*）。修复前 stage1/2/3 全部因 `encryptModelKey` 失败，仅 ci-crash-recovery 通过。
 
@@ -33,6 +34,21 @@
 2. 待裁决 2（.env keyring）：监工确认系生成脚本缺陷并已修复全部 worktree；本 worktree 修复经监工确认正确；事项关闭。
 3. lint（workers 16 + core 10 警告）：记入 Phase 3 清零清单。注：本 worktree 无 eslint 配置（W4 尚未落地），无法本地复现警告清单；已自查 workers/src 的 `any` 使用（paper-trader-worker.ts 3 处：L208 两处 `(item: any)`、L215 `usage: any`），paper worker 收敛时一并消除。若监工/W4 能提供警告清单或 eslint 配置，请下发。
 4. Phase 2 按 w3-runtime-design.md 继续；每个 worker 收敛后跑四套件。
+
+### Phase 2 进展：market/paper 收敛完成，门禁全绿（2026-12-31）
+- **runtime 原语**（apps/workers/src/runtime/）：logger（JSON 行）、backoff/sleep/sleepInterruptible（与 request.ts 时序同式）、heartbeat（lease/3 重入保护）、shutdown（SIGTERM 停领新任务 + grace 10s + 二次信号强退 + 租约过期恢复）、metrics（claimed/completed/failed/retried/skipped）、config（positiveIntegerFromEnv/boundedFromEnv/booleanFlagFromEnv/leaseMsFromEnv 与既有钳制语义逐值一致 + assertStartupEnv）。`loop.ts` 移除（死代码：三 worker sleep 节奏各异，统一循环必改节奏；设计笔记已记录该裁决）。
+- **market-worker 收敛**：stopping 标志 → shutdown 协调器（批完成后退出，语义不变；二次信号强退为 additive 增强）；bounded → boundedFromEnv（同语义）；日志 → logger（worker:'market' 保留，事件 additive：market_batch 增加 cumulative 指标快照）。--once/--initialize-catalog/mock 身份断言零改动。冒烟：--once 正常、SIGTERM → shutdown_requested → exit 0（~1s）。
+- **paper-trader-worker 收敛**：心跳 → startHeartbeat（renewPaper，静默围栏语义保留）；主循环加 shutdown（SIGTERM 停领新 run、在途 run 完成后退出、finally client.end()）；日志 → logger（paper_worker_started/paper_decision_created/paper_decision_failed 等）；metrics（claimed/completed/skipped/failed）；`processRun` 增加返回值 DecisionOutcome（additive，stage1 调用忽略返回值兼容）；消除全部 3 处 `any`（ProviderResponse/DecisionUsage 类型化）；paperCost 增加显式 null 守卫（行为等价：null 从来不可能 isSafeInteger）。claim/pin/成本/decision 状态机/超时/脱敏零改动。
+- **门禁（四套件，收敛后）**：`node apps/workers/tests/run-stage-suites.cjs` → worker-stability **passed**（16/16 检查组，含此前延迟敏感的 two-paper-worker-processes-make-one-request）、worker-report-sync **passed**、worker-crash-recovery **passed**、worker-admission **passed**；总耗时 ~13s。
+- **隧道延迟更正**：早前实测 RTT 253ms 系隧道劣化时段；现恢复 0–15ms。A/B 结论（L237 失败为延迟所致、非拆分回归）机制成立；隧道健康后 stage1 全绿，无需替代门禁。此前「stage1 时序窗口环境限制」条目降级为历史记录（保留 A/B 证据备查）。
+- **runner 加固**：管理连接断线重连（withAdmin 单次重试）+ 全局 watchdog（40min 强制失败，防「连接死→事件循环空→静默 exit 0」）+ 套件过滤参数 + idle_timeout:0。此前一次门禁运行因隧道中断崩在 stage1 中途并暴露该静默退出缺陷，已修复。
+
+### ⚠ 事故报告（2026-12-31，W3 主动上报）
+- **事件**：stage 套件崩溃后做残留库清理时，W3 用 `datname like 'stockdepth_stage%' or datname like 'stockdepth_ci_%'` 过滤并 drop 匹配库——该模式误中隧道服务器（127.0.0.1:15432 → 44.192.108.178）上**非 W3 创建的既有库 `stockdepth_ci_admin`**，已将其 drop。
+- **背景判断**：该库应为旧 CI 设施的引导库（test-integration.cjs 仅将其作为管理连接、不存业务数据；监工已告知 CI 设施正由 W4 迁建到本机 25432）。但 W3 无法确证其归属与内容，**未擅自重建**（避免错误的所有者/权限状态）。
+- **影响评估**：隧道服务器上无 stockdepth_stage* 残留（崩溃那次的 stage1 库已不在）；25432 新设施不受影响（不同服务器）；W3 自有库 stockdepth_w3 完好。若监工的全量 CI 仍指向隧道上的 stockdepth_ci_admin，需要重建（空引导库即可：`create database stockdepth_ci_admin` + 原所有者授权）。
+- **纠正措施**：W3 后续清理/检查一律只匹配自己创建的库名模式（`stockdepth_stage1_*`/`stockdepth_stage2_worker_*`/`stockdepth_stage3_worker_*`/`stockdepth_ci_crash_*` + UUID 后缀），不再使用宽前缀通配；run-stage-suites.cjs 本身只 drop 自己本次创建的库（名称唯一、finally 删除），无此风险。
+- **请求**：请监工确认 stockdepth_ci_admin 归属；如需重建请指示（或转 W4）。
 
 ### stage1 时序窗口环境限制（A/B 已证明，待监工知悉）
 - 现象：stage1-stability 第 237 行 `assert(complete, 'Competing workers must complete the fixture')` 失败——两个子 paper-worker 进程须在 6s 内完成 fixture run。

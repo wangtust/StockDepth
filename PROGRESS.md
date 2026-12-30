@@ -7,28 +7,35 @@
 ## 看板
 
 ### 进行中
-- [2026-12-31] Phase 3：Python 引擎保守加固（F1 alpha-vantage 超时已改待验证提交；F4 客户端超时实证修正进行中）
-- [2026-12-31] Phase 4：ARCHITECTURE.md 重写 + ADR + runbook + E2E 冒烟（E2E 按监工指示不提前）
+- [2026-12-31] Phase 3 收尾：F2 黑名单式收窄 + F8 Dockerfile 3.11（均已获监工批准，待实施）
+- [2026-12-31] Phase 4：ARCHITECTURE.md 重写 + ADR + runbook（含 node22/.env 门禁说明，裁决#2）+ E2E 冒烟
 
 ### 阻塞
 （无）
 
-### 已完成
-- [2026-12-31] **CI PG 设施（监工置顶）**：conda sdpg16 PG16.16 本机实例迁移至稳定目录 `~/.cache/stockdepth-ci-tools/pgdata`，scram-sha-256 + `stockdepth_ci`/`ci-disposable-password`/`stockdepth_ci_admin`@127.0.0.1:25432；幂等脚本 `scripts/ci/pg16-local.sh`（start/stop/status/restart/url，健康跳过，全新 initdb 路径已隔离验证）；文档 `docs/refactor/notes/w4-ci-pg.md`；**实跑 test-integration.cjs 11/11 通过（28s，exit 0）**。监工已广播 URL 给 W2。
-- [2026-12-31] **env-audit.py 最小修复（监工批准）**：移除不存在的 `apps/web/pnpm-lock.yaml` 引用，脚本恢复 exit 0（基线失败已先行记录于 w4-baseline.md）。
+### 已完成（第 2 轮指导后新增）
+- [2026-12-31] **schema 表清单扫描器（集成阻断项，监工置顶）**：W3 schema 拆分会使三处正则扫描（initialize-database.cjs:26、database-v2.ts:82、database-integrity.ts:29）退化为 0 表。新增 `scripts/lib/schema-tables.cjs`（合并扫描 schema.ts + schema/*.ts 递归、去重、零表即抛错防静默退化），三处调用点改用；fixture 单测 `scripts/tests/schema-tables.test.cjs` 6/6 过（旧单文件/barrel 混合/嵌套/去重/零表/缺源）。验证：(a) 单测过；(b) 本 worktree 旧布局 test-integration **11/11 过（29s）**；(c) `git show refactor/w3-core` 物化新布局 → 提取 **32 表、与旧布局集合一致**。
+- [2026-12-31] **F6+F9**：server 访问日志一行式（ISO 时间戳+状态+耗时，不记 body/凭据）+ Handler 60s 请求超时（停滞客户端实测 2s 子类超时即断）。suite 376 过。提交 13add56。
+- [2026-12-31] **F7**：错误分类（quota/rate_limit/upstream/validation/internal）；internal 错误响应泛化、细节进服务日志；runner 失败日志追加 category 后缀（保留 `Analysis failed:` 标记）；wire 形状/状态码不变。8 新单测，suite 376 过，live 冒烟过。提交 1812bed。
+
+### 已完成（第 1 轮）
+- [2026-12-31] **CI PG 设施（监工置顶）**：conda sdpg16 PG16.16 本机实例迁移至稳定目录 `~/.cache/stockdepth-ci-tools/pgdata`，scram-sha-256 + `stockdepth_ci`/`ci-disposable-password`/`stockdepth_ci_admin`@127.0.0.1:25432；幂等脚本 `scripts/ci/pg16-local.sh`（start/stop/status/restart/url，健康跳过，全新 initdb 路径已隔离验证）；文档 `docs/refactor/notes/w4-ci-pg.md`；**实跑 test-integration.cjs 11/11 通过（28s，exit 0）**。监工已广播 URL 给 W2（复跑验证 11/11 ✓）。
+- [2026-12-31] **env-audit.py 最小修复（监工批准）**：移除不存在的 `apps/web/pnpm-lock.yaml` 引用，脚本恢复 exit 0（基线失败已先行记录于 w4-baseline.md）。提交 a6afb51。
 - [2026-12-31] **Phase 1a CI 基线审计**：7 项脚本全过（含环境补齐），env-audit 原失败已修复。→ `docs/refactor/notes/w4-baseline.md`
-- [2026-12-31] **Phase 1b Python 引擎审计**：模块结构/wire 协议清单/配置/错误/日志/HTTP 客户端 + 10 项发现（F1–F10）。→ `docs/refactor/notes/w4-python-audit.md`
+- [2026-12-31] **Phase 1b Python 引擎审计**：模块结构/wire 协议清单/配置/错误/日志/HTTP 客户端 + 11 项发现（F1–F11）。→ `docs/refactor/notes/w4-python-audit.md`
 - [2026-12-31] **Phase 1c Python 运行时**：conda-forge sd311（3.11.18）+ hash 锁安装成功；test-python.py 360+83 全过。3.14 未验证（无锁覆盖，不冒进）
-- [2026-12-31] **Phase 2a lint 提案**：→ `docs/refactor/notes/w4-lint-proposal.md`（含附录 A 落地数字）
+- [2026-12-31] **Phase 2a lint 提案**：→ `docs/refactor/notes/w4-lint-proposal.md`（含附录 A 落地数字；监工复跑验证 48 warnings exit 0 ✓）
 - [2026-12-31] **Phase 2b lint 落地（已提交 c9e9972）**：根 eslint.config.mjs（flat，ratchet --max-warnings 48）+ 根 package.json 聚合脚本（lint/check:all/test:*）。**基线 B=48**（web 12/backend 10/workers 16/core 10）
 - [2026-12-31] **Phase 2c CI（已提交 4122e73）**：ci.yml 新增 lint job 并纳入 required；既有 job 结构未动
+- [2026-12-31] **Phase 3 加固 F1/F4/F3/F5**：alpha-vantage 有界超时+瞬时重试（830d5cd）；四家族 LLM 客户端 timeout 回退默认（93ea846，alias 实证修正）；/api/start body 2MiB 上限（89b5fb5）；runtime_env 集中校验+default_config 报错点名（db05f08）。每步 test-python 全过（360→376）。
 
 ### 待监工裁决
-1. ~~CI PG 设施~~ **已裁决并落地**（2026-12-31 第 1 轮指导）：conda 本机 PG16 方案，见「已完成」与 w4-ci-pg.md。
-2. **CI 脚本的 Node22/无 .env 硬门禁 vs 本机 node v24 + 必配 .env**：基线已按「node22 tarball + trap 移开 .env」原样运行（监工批准）；长期约束修订提案按要求 Phase 2 文档出——**lint 提案已含此节，其余 CI 门禁修订提案待办**，请指示是否单独立卷。
-3. ~~env-audit.py~~ **已裁决并修复**（单独 commit，见「已完成」）。
-4. **lint 基线中 2 条可自动修复的 prefer-const 位于 apps/web**（progress-events.ts:21、middleware.ts:55）：W1 所有权，W4 不代改；W1 修复后基线可降 48→46。其余 46 条分布在四包，建议各包工人在自己域内消化（或监工统一排期）。
-5. **Python 加固待裁决项**（w4-python-audit.md §9）：F8 Dockerfile 3.12→3.11 对齐（涉部署镜像）；F2 静态服务白名单化（或更保守的黑名单式收窄）请指示。F1/F4 属 apps/api 内保守加固，按已批准方向继续（见日志）。
+1. ~~CI PG 设施~~ **已裁决并落地**（conda 本机 PG16，见 w4-ci-pg.md；脚本 scripts/ci/pg16-local.sh）。
+2. ~~node22/无 .env 门禁修订~~ **已裁决**：不单独立卷，Phase 4 并入 runbook + 一条短 ADR（待办）。
+3. ~~env-audit.py~~ **已裁决并修复**（a6afb51）。
+4. ~~lint 基线消化~~ **已裁决**：apps/web 2 条 prefer-const 转 W1；其余 46 条按包消化（Phase 3 目标清零）；**集成时 W4 复跑 lint 并把 --max-warnings 下调至实际值**（待办，集成阶段）。
+5. **Python 加固裁决#5 已批复**：F2 批准黑名单式收窄（拒绝 .py/__pycache__/隐藏文件，白名单暂不做）；F8 批准 Dockerfile 对齐 3.11；Phase 3 顺序批准。F2/F8 实施中。
+6. **（新，低优先）schema-tables fixture 单测是否挂 CI**：目前独立运行（`node scripts/tests/schema-tables.test.cjs`），未挂任何 workflow；间接保障＝integration job 的 database-v2/integrity 套件已改用扫描器（坏扫描器会使其失败）。是否纳入 test-security 套件列表或 phase1 workflow 请指示。
 
 ## 日志
 
@@ -51,3 +58,11 @@
 - **env-audit.py 修复**：删除不存在的 `apps/web/pnpm-lock.yaml` 路径引用（单行 + 注释），`python3 scripts/ci/env-audit.py` exit 0 验证通过。单独提交。
 - eslint.config.mjs 及基线 B=48 已于上一轮提交（c9e9972，feat(lint)），PROGRESS 与提案附录均含数字；监工可见时或为提交前快照。
 - 下一步：继续 Phase 3（F1 验证提交 → F4 按实证修正：ChatOpenAI/Azure 用 request_timeout、ChatAnthropic timeout 为 alias、ChatGoogle timeout 为真实字段；现有 openai-compatible 分支的 setdefault("timeout") 对 langchain-openai 1.7.1 实为无效代码，需修正）。
+
+### 2026-12-31（监工第 2 轮指导后）
+- 收到指导：schema 扫描器修复置顶（先于 Phase 3 剩余项）；裁决#2/#4/#5 批复；集成预备记录（apps/backend tsx devDep，收尾时做，本轮不执行）。
+- 先收尾在途的 F6/F9（访问日志+请求超时，13add56）保持树干净，再转 schema 任务。
+- **schema 扫描器**：勘察三处扫描点（同一正则 `/pgTable\(\s*['"]([^'"]+)['"]/g`）；发现 grep 行计数（24）与 JS 正则（32）差异源于跨行 `pgTable(` 调用——用精确正则复核两种布局均 32 表且集合一致。新增 scripts/lib/schema-tables.cjs + 6 个 fixture 单测；三处调用点切换；零表/缺源抛错防静默退化。验证 (a)(b)(c) 全过（见看板）。注：database-v2/integrity 经 tsx 运行动态 import('../lib/schema-tables.cjs')，CJS 命名导出经 cjs-module-lexer 可用。
+- **F7 错误分类**（1812bed）与 **F6/F9**（13add56）细节见看板；两者均 live 冒烟 + suite 376 过。
+- Phase 3 剩余（已批准）：F2 黑名单式静态收窄、F8 Dockerfile 3.11 对齐——下一步实施。
+- 待办（监工排期）：集成时复跑 lint 下调 --max-warnings（裁决#4）；Phase 4 runbook+ADR 收编 node22/.env 门禁说明（裁决#2）；收尾 apps/backend 加 tsx devDep（集成预备#5）。

@@ -137,10 +137,19 @@ def json_response(handler: SimpleHTTPRequestHandler, payload: object, status: in
     handler.wfile.write(body)
 
 
+# Generous bound for /api/start payloads (model configs + keys + prices stay
+# far below this); rejects absurd Content-Length values before buffering.
+MAX_JSON_BODY_BYTES = 2 * 1024 * 1024
+
+
 def read_json_body(handler: SimpleHTTPRequestHandler) -> dict:
     length = int(handler.headers.get("Content-Length") or "0")
     if length <= 0:
         return {}
+    if length > MAX_JSON_BODY_BYTES:
+        # HTTP/1.0 connection closes after the response, so not draining the
+        # body cannot desynchronize a following request.
+        raise ValueError(f"Request body exceeds the {MAX_JSON_BODY_BYTES} byte limit")
     return json.loads(handler.rfile.read(length).decode("utf-8"))
 
 

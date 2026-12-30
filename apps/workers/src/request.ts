@@ -1,3 +1,5 @@
+import { backoffDelay } from './runtime/backoff';
+
 export async function fetchWithBackoff(url: string, init: RequestInit = {}) {
   // The start API only deduplicates while a run is alive. Never replay a mutation
   // after an ambiguous response: the first run could already have completed.
@@ -22,6 +24,6 @@ export async function fetchWithBackoff(url: string, init: RequestInit = {}) {
 }
 
 function delay(attempt: number, retryMs = 0) {
-  return new Promise(resolve => setTimeout(resolve,
-    Math.min(15000, Math.max(500 * 2 ** attempt + Math.random() * 250, retryMs || 0))));
+  // `retryMs || 0` keeps the historical NaN guard (unparseable Retry-After dates).
+  return new Promise(resolve => setTimeout(resolve, backoffDelay(attempt, { retryMs: retryMs || 0 })));
 }

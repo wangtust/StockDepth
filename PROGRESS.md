@@ -5,7 +5,7 @@
 ## 看板
 
 ### 进行中
-- **Phase 2c：analysis-worker 收敛到共享运行时**（最后一个 worker；claim SQL/恢复双通道/8h 重试排程/超时三分支零改动，仅换日志/心跳/停机/指标/配置读取）。
+- **Phase 3：领域单测补齐**（pricing 已完成；amount/date-validation/decision-extraction/model-versions+snapshot/credits-ledger/public-job/jobs-page-query 编写中）。
 
 ### 阻塞
 - （无）
@@ -13,7 +13,7 @@
 ### 已完成
 - **Phase 1a 审计**：`docs/refactor/notes/w3-audit.md`（core 38 模块 + workers 14 文件清单、引用面、导出面、问题分级 P1–P3、claim/重试/模型固定机制正确性结论）。
 - **Phase 1b schema 模块化**：`packages/core/src/db/schema.ts`（829 行）拆为 `db/schema/{users-billing,analysis,market,paper,platform,relations,cents}.ts`；barrel re-export，具名导出集合 74/74 不变；drizzle-kit 验证「No schema changes」（DDL 零变化）；web/backend/workers 三包 tsc 全绿；运行时冒烟（32 表/13 relations/跨域查询/关系 API）通过。
-- **Phase 2a/2b（部分）：worker 共享运行时 + market/paper 收敛**——runtime 原语六件（logger/backoff/heartbeat/shutdown/metrics/config）；market-worker、paper-trader-worker 已收敛；四套件门禁全绿（stage1 16/16）。详见日志。
+- **Phase 2a/2b/2c 完成：worker 共享运行时 + 三 worker 全部收敛**——runtime 原语六件（logger/backoff/heartbeat/shutdown/metrics/config）；market-worker、paper-trader-worker、analysis-worker 已收敛；每步四套件门禁全绿（stage1 16/16，最近一轮总耗时 ~14s）。详见日志。
 - **本地 stage 套件执行器**：`apps/workers/tests/run-stage-suites.cjs`。用途：在 W3 重构循环里本地执行 `apps/workers/tests/` 下四个 stage 套件（stage1-stability/stage2-sync/ci-crash-recovery/stage3-admission）。与 `scripts/ci/test-integration.cjs`（W4 所有权、CI 权威门禁）的关系：同一套「唯一命名临时库 → drizzle migrate → tsx 执行 → finally drop」纪律与环境覆盖（STOCKDEPTH_API_URL=127.0.0.1:1、PAPER_TRADER_MODEL_TIMEOUT_MS=500、PAPER_TRADER_AUTO_EXECUTE=false、STOCKDEPTH_RUNTIME_BIN 符号链接 tsx/python）；差异仅在于本 runner 只跑 workers 套件、且管理连接优先用监工指定的本机共享 CI 设施 `CI_POSTGRES_URL`（默认 `postgres://stockdepth_ci@127.0.0.1:25432/stockdepth_ci_admin`，W4 在建；已实测 PG16.0.16、stockdepth_ci 可 CREATE/DROP DATABASE），不可达时回退 .env 隧道库并告警。
 - **环境修复**：`.env` 的 `STOCKDEPTH_MODEL_KEYRING` 原为非法 JSON（`{id:key}` 无引号），已原地修复为严格 JSON（密钥材料未变，备份在 /tmp/opencode/w3-env-backup-*）。修复前 stage1/2/3 全部因 `encryptModelKey` 失败，仅 ci-crash-recovery 通过。
 
@@ -42,6 +42,18 @@
 - **门禁（四套件，收敛后）**：`node apps/workers/tests/run-stage-suites.cjs` → worker-stability **passed**（16/16 检查组，含此前延迟敏感的 two-paper-worker-processes-make-one-request）、worker-report-sync **passed**、worker-crash-recovery **passed**、worker-admission **passed**；总耗时 ~13s。
 - **隧道延迟更正**：早前实测 RTT 253ms 系隧道劣化时段；现恢复 0–15ms。A/B 结论（L237 失败为延迟所致、非拆分回归）机制成立；隧道健康后 stage1 全绿，无需替代门禁。此前「stage1 时序窗口环境限制」条目降级为历史记录（保留 A/B 证据备查）。
 - **runner 加固**：管理连接断线重连（withAdmin 单次重试）+ 全局 watchdog（40min 强制失败，防「连接死→事件循环空→静默 exit 0」）+ 套件过滤参数 + idle_timeout:0。此前一次门禁运行因隧道中断崩在 stage1 中途并暴露该静默退出缺陷，已修复。
+
+### Phase 2c：analysis-worker 收敛完成，门禁全绿（2026-12-31）
+- **收敛面**（行为语义不变清单逐项对照）：
+  - 心跳：内联 `setInterval`（lease/3、重入保护、catch→lost）→ `startHeartbeat`+`leaseHeartbeatIntervalMs`（逐值等价；unref 不影响存活——主循环 sleep 计时器保持事件循环）。
+  - 停机：主循环 `while(true)` → `while(!isShuttingDown())`；claim 内层循环加停机门；循环退出后 `exitWhenIdle(在途任务)`——SIGTERM 停领新任务、在途任务心跳续租至完成或 grace(10s) 到期退出、租约过期走既有恢复路径（与崩溃恢复同一通道）。ci-crash-recovery 的 SIGKILL（绕过处理器）与末尾 SIGTERM（空闲即退）均验证通过。
+  - 日志：全部 console.* → logger（事件名保留：worker_metrics、scheduled_analysis_retry、mock_execution_start/end；新增 analysis_job_* 系列）。`scheduled_analysis_retry` 事件字段与原先完全一致（queued/skipped 仍在日志，另计入 metrics）。
+  - 指标：worker_metrics 事件 additive 增加 `metrics` 快照（claimed/completed/failed/retried/skipped）；claimed 按领取计、completed/failed 按 finishJob 实际应用转移计（加 `.returning()` 围栏感知，防失主计数虚增）、retried/skipped 按排程扫描结果计。
+  - 配置：positiveIntegerFromEnv/sleep 去重 → runtime/config、runtime/backoff（实现逐字符一致）；request.ts 的退避公式 → backoffDelay（同式；`retryMs || 0` NaN 守卫保留在调用侧）。
+  - fail-fast：assertStartupEnv（POSTGRES_URL、租约 ≥3000ms 不变量）。
+  - 死代码：移除未用导入 llmModelConfigs；workers/src 现无 console.*、无 any。
+- **零改动确认**：claim SQL（advisory 739421:2、SKIP LOCKED、恢复双通道、started_at coalesce）、8h 重试排程（analysis-retry.ts 未触碰）、超时三分支、RunPoller/wire 协议、saveReports/syncUsage/finishJob 语义、内存门禁、30s 配置缓存、mock 模式。
+- **门禁（四套件，收敛后）**：worker-stability **passed**（16/16）、worker-report-sync **passed**、worker-crash-recovery **passed**、worker-admission **passed**；`tsc --noEmit` 绿。
 
 ### ⚠ 事故报告（2026-12-31，W3 主动上报）
 - **事件**：stage 套件崩溃后做残留库清理时，W3 用 `datname like 'stockdepth_stage%' or datname like 'stockdepth_ci_%'` 过滤并 drop 匹配库——该模式误中隧道服务器（127.0.0.1:15432 → 44.192.108.178）上**非 W3 创建的既有库 `stockdepth_ci_admin`**，已将其 drop。

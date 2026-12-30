@@ -35,7 +35,7 @@
 | GET | /api/market/instruments | session | 标的目录搜索/列表 |
 | GET | /api/market/instruments/:id | session | 标的详情（报价/日线） |
 | GET | /api/market/instruments/:id/decisions | session | 标的历史决策 |
-| PATCH | /api/market/instruments/:id/sync | super | 手动同步标的 |
+| PATCH | /api/market/instruments/:id/sync | admin+super | 手动同步标的（裁决 D-01：保留现状宽于原表） |
 | GET | /api/paper | session | 组合全量（组合/观察/持仓/成交/分析运行） |
 | POST | /api/paper/portfolio | session | 创建组合 |
 | PATCH | /api/paper/portfolio/settings | session | 组合设置 |
@@ -44,7 +44,7 @@
 | POST | /api/paper/watchlist | session | 加观察 |
 | DELETE | /api/paper/watchlist | session | 删观察 |
 | POST | /api/paper/decisions/:id/execute | session | 执行交易建议 |
-| GET | /api/stripe/checkout | session | 结账页信息 |
+| GET | /api/stripe/checkout | public | 结账页信息（裁决 D-02：Stripe success_url 浏览器重定向落点，保留现状公开） |
 | POST | /api/stripe/checkout | session | 创建 checkout session |
 | POST | /api/stripe/webhook | sig | Stripe webhook |
 | GET | /api/admin/overview | admin | 后台总览 |
@@ -77,6 +77,8 @@
 - 状态码语义：400 输入无效 / 401 未认证 / 403 无权 / 404 不存在 / 409 冲突（如重复领取、余额不足类业务冲突按现状）/ 429 限流 / 5xx 内部错误。
 - 错误文案不得泄漏堆栈、路径、SQL、密钥（既有安全回归 `scripts/ci/test-security.cjs` 为准）。
 - 成功响应 `Cache-Control: private, no-store`（用户数据）；公共端点 `no-store` + 限流头，保持现状。
+- 裁决 D-03：管理端点匿名（无会话）访问保留现状 403（前端 server action 依赖），不统一为 401。
+- 裁决 D-04：表单式端点（sign-up/account/admin mutations）失败保留现状 200+`{error}`（server action 读取 body）；JSON 端点失败用真实状态码。
 
 ### 1.2 会话与鉴权
 
@@ -98,6 +100,7 @@
 
 - 迁移只增不减：新迁移从 0049 起，用 `pnpm --dir apps/web db:generate`（drizzle-kit）生成，禁止手写破坏性 DDL；删列/删表/改类型属另一个项目，本轮禁止。
 - 每个工人只连自己的库（`.env` POSTGRES_URL → `stockdepth_wN`@127.0.0.1:15432）。集成测试用唯一命名临时库并在 finally 删除（既有模式）。
+- `scripts/ci/test-integration.cjs` 的共享 CI 设施（裁决 2026-12-31）：远端集群 pg_hba 仅允许 joe 外部连接，**不在远端建 CI 角色**；统一用本机 conda PG16 实例 `127.0.0.1:25432`（角色 `stockdepth_ci`、密码 `ci-disposable-password`、库 `stockdepth_ci_admin`、PG16，与仓库 CI workflow 参数一致）。设施属主 W4，就绪命令与状态记录在 `docs/refactor/notes/w4-ci-pg.md`；W2/W3 等待或复用，临时自建需用 25433+ 端口并在 PROGRESS 报备。运行该脚本需 `python3.11` 与 node22 在 PATH（工具链：`~/.cache/stockdepth-ci-tools/{node22,py311}/bin`）。
 - 生产 `stockdepth`、`stockdepth_dev`、`stockdepth_v3_*`：绝对禁止写操作（含 DDL）。只读参考也仅限监工。
 - 触发器/函数（updated_at 维护、correct_model_call_usage 等）语义不变。
 

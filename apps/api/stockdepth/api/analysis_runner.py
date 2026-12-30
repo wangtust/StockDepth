@@ -393,5 +393,8 @@ if __name__ == "__main__":
                     message = message.replace(secret, "[redacted]")
         except (TypeError, ValueError):
             pass
-        logging.error("Analysis failed: %s", message)
+        # "Analysis failed:" is a failure marker consumed by the API server's
+        # run status; the category suffix is additive for operator diagnostics.
+        from stockdepth.api.errors import classify_error
+        logging.error("Analysis failed: %s (category=%s)", message, classify_error(error))
         raise SystemExit(1)

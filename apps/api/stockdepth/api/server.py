@@ -4,10 +4,12 @@ from stockdepth.api.usage import read_usage
 import base64
 import hmac
 import json
+import logging
 import os
 import subprocess
 import signal
 import threading
+from stockdepth.api.errors import classify_error, public_error_message
 from stockdepth.api.processes import RunnerRegistry
 import sys
 import time
@@ -478,6 +480,7 @@ class Handler(SimpleHTTPRequestHandler):
                 },
             )
         except Exception as exc:
+            category = classify_error(exc)
             message = str(exc)
             configs = locals().get("models")
             for config in configs.values() if isinstance(configs, dict) else []:
@@ -488,7 +491,14 @@ class Handler(SimpleHTTPRequestHandler):
             legacy_secret = request_payload.get("api_key") if isinstance(request_payload, dict) else None
             if legacy_secret:
                 message = message.replace(legacy_secret, "[redacted]")
-            json_response(self, {"error": message}, 400)
+            if category == "internal":
+                # Details stay in the service log; the response is generalized
+                # so unexpected paths/internals never reach worker-persisted
+                # error text. Status stays 400 to avoid any consumer-visible
+                # status-code change (wire-frozen surface).
+                logging.getLogger("stockdepth.api").error(
+                    "Start request failed [%s] %s: %s", category, type(exc).__name__, message)
+            json_response(self, {"error": public_error_message(category, message)}, 400)
 
 
 def main() -> None:

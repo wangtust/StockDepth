@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next';
 import { Manrope } from 'next/font/google';
 import { backendJson } from '@/lib/backend/server-api';
 import { DataCache } from '@/components/data-cache';
+import { ToastProvider } from '@/components/ui/toast';
 
 export const metadata: Metadata = {
   title: 'StockDepth',
@@ -44,14 +45,16 @@ export default async function RootLayout({
       className={`bg-slate-50 dark:bg-slate-950 ${manrope.className}`}
     >
       <body className="min-h-[100dvh]">
-        <DataCache key={publicUser?.id ?? 'anonymous'}
-          fallback={{
-              '/api/user': serializeForClient(publicUser),
-              '/api/account': serializeForClient(account)
-          }}
-        >
-          {children}
-        </DataCache>
+        <ToastProvider>
+          <DataCache key={publicUser?.id ?? 'anonymous'}
+            fallback={{
+                '/api/user': serializeForClient(publicUser),
+                '/api/account': serializeForClient(account)
+            }}
+          >
+            {children}
+          </DataCache>
+        </ToastProvider>
       </body>
     </html>
   );

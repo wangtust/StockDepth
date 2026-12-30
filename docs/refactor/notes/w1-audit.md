@@ -311,8 +311,11 @@
 
 ## 5. 待监工裁决
 
-1. **window.confirm vs Dialog**（§1.3-1）：冻结套件强制 analysis 删除任务与 admin 模型废弃使用 `window.confirm`；与 CONTRACTS §5.3「不得仅靠 window.confirm」冲突。本轮保留 confirm（测试绿优先），其余破坏性操作用 Dialog。是否由 W4 后续更新套件以允许 Dialog？
-2. **CI 包装器环境**（§1.3-2）：`test-frontend.cjs` 要求 Node 22 + clean checkout，本环境 Node 24 + 有 `.env`（工作所必需）。验证改为直跑 13 个底层套件（参数一致）。是否接受此等效验证？
-3. **admin Overview「Accounts」指标**：当前复用 userCount（后端 `/api/admin/overview` 无独立账户计数）。如需真实账户数，需 W2 additive 字段。
-4. **Landing 假数据**：营销区硬编码示例（markets/agentFlow）。商用化建议接真实公共分析或明确标注示例；涉及后端新端点需裁决。
-5. **stocks 列表报价**：plan 要求列表显示报价；`/api/market/instruments` 列表响应是否含报价字段需 W2 确认（现状仅详情有 latestQuote）。前端先按「有则显示」兼容实现。
+> **2026-12-31 第 1 轮批复**：1（confirm/Dialog 冲突）✅ 批准「两处保留 confirm + 记测试契约债务」；2（CI 包装器）✅ 批准等效验证，另 W2 备 node22 工具链可跑包装器本体；3（Accounts 指标）✅ 已转 W2 加 additive `accountCount`，前端做「有则用、无则回退」兼容；4（Landing 数据）✅ 本轮不动，标注后续增强；5（stocks 报价）✅ 已转 W2 加 additive 报价字段，前端「有则显示」兼容。
+> 优先级指导：analysis 域先做范式页跑通全流程，再批量推进；每页重写前先跑对应冻结套件。
+
+1. **window.confirm vs Dialog**（§1.3-1）：冻结套件强制 analysis 删除任务与 admin 模型废弃使用 `window.confirm`；与 CONTRACTS §5.3「不得仅靠 window.confirm」冲突。本轮保留 confirm（测试绿优先），其余破坏性操作用 Dialog。【已批复】
+2. **CI 包装器环境**（§1.3-2）：`test-frontend.cjs` 要求 Node 22 + clean checkout，本环境 Node 24 + 有 `.env`。等效验证：直跑 13 个底层套件。【已批复】
+3. **admin Overview「Accounts」指标**：当前复用 userCount。W2 将加可选 `accountCount`（Phase 3）；前端实现为 `accountCount ?? userCount`。【已批复】
+4. **Landing 假数据**：营销区硬编码示例（markets/agentFlow）。本轮不动；后续增强：接真实公共分析数据或明确标注示例。【已批复】
+5. **stocks 列表报价**：W2 将加 additive 报价字段（`latestQuote` 或 `?include=quote`，Phase 3）；前端「有则显示」兼容实现。【已批复】

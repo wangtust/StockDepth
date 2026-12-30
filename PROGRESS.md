@@ -7,11 +7,16 @@
 ## 看板
 
 ### 进行中
-- [2026-12-31] Phase 4a：ARCHITECTURE.md 重写 + docs/adr/ + runbook（部署/备份/回滚/隧道；含 node22/.env 门禁说明，裁决#2）
 - [2026-12-31] Phase 4b：E2E 冒烟脚本（stockdepth_w4，端口 8104/3104）
 
 ### 阻塞
 （无）
+
+### 已完成（Phase 4a，第 2 轮指导后）
+- [2026-12-31] **Phase 4a 文档**：
+  - **ARCHITECTURE.md 重写**：服务图（mermaid）、5 服务表、5 条请求路径（含引擎 wire 与 model_probe 子进程面）、鉴权模型、32 表按域数据模型概览（users-billing 4/analysis 11/market 6/paper 8/platform 3）、端口与环境矩阵（含并行开发端口分配）、部署（托管栈/开发/systemd/Docker/首次清单）、质量门禁表、故障排查（隧道/引擎就绪/任务卡住/schema 校验/keyring/限流）。
+  - **docs/adr/**（ADR-001 起，含索引 README）：001 lint ratchet 基线策略；002 用户态 conda PG16 CI 设施；003 CI 脚本运行时门禁（Node22/干净克隆）与本地复现规程（裁决#2 收编）；004 Python 引擎保守加固政策（wire 冻结、additive-only、F6 缓行理由、F11/F2-白名单开放项）；005 schema 表清单布局健壮扫描。
+  - **docs/runbook.md**：部署（前置/托管栈/开发/systemd/Docker/首次清单）、备份（DATABASE_SYNC 镜像/keyring/文件数据）、回滚（代码/单服务/DB 恢复）、隧道运维（15432+BLOCKED-db 规约+端口分配）、CI 设施运维（sd311/node22/chrome wrapper/.env hold/pg16-local）、事故速查表、例行巡检。
 
 ### 已完成（Phase 3 收尾，第 2 轮指导后）
 - [2026-12-31] **Phase 3 Python 保守加固全部完成（F1–F9，wire 零变更）**：

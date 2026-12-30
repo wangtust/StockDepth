@@ -20,7 +20,7 @@ export type AnalysisJob = {
   depth: number;
   status: string;
   visibility?: "public" | "private";
-  publicId?: string;
+  publicId?: string | null;
   externalStatus?: string | null;
   errorMessage?: string | null;
   createdAt: string;
@@ -33,11 +33,22 @@ export type AnalysisJob = {
   deepModelConfigId?: number | null;
   quickModel?: string | null;
   deepModel?: string | null;
+  /** Nullable: missing provider usage is never treated as zero (README). */
   inputTokens?: number | null;
   outputTokens?: number | null;
   totalTokens?: number | null;
   tokenUsageComplete?: boolean;
 };
+
+/**
+ * Job object embedded in GET /api/analysis/jobs/:id — the backend selects a
+ * subset of columns (id/ticker/status plus usage, timestamps, visibility,
+ * external state), so every field except `id` is optional here.
+ */
+export type JobDetailJob = Partial<AnalysisJob> & Pick<AnalysisJob, "id">;
+
+/** Either a full list row or the partial detail job (status/error sources). */
+export type StatusJobSource = AnalysisJob | JobDetailJob;
 
 export type AnalysisReport = {
   id: number;
@@ -79,7 +90,7 @@ export type JobResumption = {
 
 /** GET /api/analysis/jobs/:id — detail with reports, single report, and calls. */
 export type JobDetailPayload = {
-  job?: AnalysisJob;
+  job?: JobDetailJob;
   reports?: AnalysisReport[];
   report?: AnalysisReport;
   calls?: UsageCall[];

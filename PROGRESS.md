@@ -5,8 +5,7 @@
 ## 看板
 
 ### 进行中
-- Phase 2 · analysis 范式页重写（薄壳保留 + features 迁移全流程，监工第 1 轮指定优先）
-- 已完成基座件接线中：StatusBadge、ToastProvider（根 layout 挂载）——随 analysis 范式页一并提交
+- Phase 2 · 批量页面重写（analysis 范式页已完成，下一个：dashboard 总览 → portfolio → stocks → 账户页 → public jobs）
 
 ### 阻塞
 - （无）
@@ -53,3 +52,15 @@
   - 首次全量套件运行挂起 → 定位：runner 只在 `LD_LIBRARY_PATH` 未设置时注入 Chromium 库路径，而宿主已有其它值（/opt/dtk…），导致 chrome 缺 libnspr4 静默退出、套件无超时死等。修复：runner 前置注入库路径 + 每套件独立输出目录（与 CI 包装器一致）。修复后 13/13 全绿。
   - 产出文件：`lib/api/client.ts`、`lib/http/polling.ts`（扩展）、`components/ui/{skeleton,tabs,dialog,toast,stat-card,data-table,pagination}.tsx`、`components/page-header.tsx`（升级）、`app/globals.css`（语义令牌）、`features/analysis/*`、`docs/refactor/notes/w1-design-system.md`。
   - 验证：tsc exit 0（两轮）；套件全绿在基线代码上取得，本轮 additive 改动（globals.css 新令牌、polling 新导出、page-header eyebrow）提交前复跑确认。
+- **监工第 1 轮批复落实**（2026-12-31）：5 项裁决记录进 PROGRESS/audit；「测试契约债务」清单建立；Landing 标注后续增强；Accounts/报价按「有则用、无则回退/有则显示」兼容策略执行（W2 Phase 3 交付 additive 字段）。
+- **包装器本体验证**（2026-12-31，监工批复 2 的第二路径）：`~/.local/node22/bin/node scripts/ci/test-frontend.cjs`（.env 临时移出+trap 还原，FRONTEND_CHROMIUM 指向 W4 的 lib 注入 wrapper）→ **13/13 passed，FRONTEND_EXIT=0，160s**。脚本：`/tmp/opencode/w1-run-frontend-wrapper.sh`。两条验证路径（直跑套件 node24 / 包装器本体 node22）均绿。
+- **Phase 2 范式页：analysis 工作台重写完成**（2026-12-31，监工第 2 轮检查点三绿）：
+  - `features/analysis/components/`：analysis-workspace（编排，default export `AnalysisClient`）+ analysis-composer + analysis-job-queue + analysis-report-panel（全屏/焦点/inert 契约原样移植），870 行单文件 → 4 个 ≤400 行组件。
+  - `app/(dashboard)/dashboard/analysis/analysis-client.tsx` → 薄壳（re-export default + JobsPayload 类型）；page.tsx 不动。
+  - 数据层接入 hooks（useJobsList/useJobDetail/useJobReport）+ features api（ApiError→AnalysisActionError 桥接保留错误分类文案）；StatusBadge 共享件；令牌化样式。
+  - 调试记录：① 测试服务器列表端点 `models:[]` 经 revalidate 覆盖 SSR fallback → 我加的「模型 id 非空才提交」守卫拦掉了程序化 submit（原代码无此守卫）→ 移除；② 被锁拦下的第二次 dispatch 的 finally 清掉了在途提交的 `Queueing…` 态 → 改为同步 ref 锁（与原 actionLock 语义一致）。
+  - 类型诚实性（监工第 2 轮 (b)）：对照后端 `routes/analysis/jobs/[id]/route.ts` 实际 select 列，新增 `JobDetailJob`（detail 内嵌 job 为部分列）与 `StatusJobSource`；`publicId` 放宽为 `string | null`；token 字段 `number | null`（missing usage ≠ 0）。
+  - 验证（三绿）：`tsc --noEmit` exit 0；13/13 冻结套件绿；`next build` exit 0（/dashboard/analysis 20.1 kB）。
+  - 已确认 9587c41 提交本身 tsc 绿（监工抽样为 WIP 中途态）。
+- **W4 lint 转办修复**（2026-12-31）：`lib/analysis/progress-events.ts:21`、`middleware.ts:55` prefer-const → `const`。Phase 3 目标：包内 12 条 web lint 警告清零。
+- **监工第 2 轮处理**（2026-12-31）：(a) 确认 9587c41 本身 tsc 绿（stash 验证），抽样报错为 WIP 中途态；(b) features/analysis 镜像类型按后端实际响应修正（JobDetailJob/StatusJobSource/publicId 可空/token 可空）；(c) 本轮起每次提交前 tsc+相关套件；W4 两处 prefer-const 已修；范式页三绿后提交检查点。

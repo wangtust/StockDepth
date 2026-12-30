@@ -5,6 +5,13 @@
 
 ## 监工指导落实记录
 
+- **第 2 轮（2026-12-31）**：
+  - 监工复跑单测 28/28 ✓；test-security/integration 采信。
+  - P-09 推迟到 paper 域迁移时保守落地：批准。
+  - tsx 借用 workers 的 workaround：批准现状；集成阶段 W4 会在根 lockfile 给 backend 加 tsx devDependency（我不碰根文件）。
+  - 域迁移验收标准（逐域执行）：路由薄（无 SQL/业务规则）、入参全 zod、错误走 AppError 层级、日志结构化、**迁移前后对同一端点做响应 diff 记入 PROGRESS**。每域迁移后跑 test-security.cjs + 单测 + 该域集成 characterization 测试。
+  - lint：包内 10 条 backend 警告 Phase 3 清零（ratchet 防新增）。
+  - additive 字段（accountCount、instruments 报价）保持 Phase 3。
 - **第 1 轮（2026-12-31）**：
   - D-01~D-04 全部批准保留现状；CONTRACTS.md 已由监工在 main（be81a50）更新（sync=admin+super、checkout GET=public、403/200+error 入约）。本 worktree 契约副本为旧版，以监工消息为准；本工人代码均按「保留现状」实现，无需改动。审计文档 §2.8 差异表已全部关闭。
   - CI 设施：远端 stockdepth_ci 角色方案撤销（不执行，未创建任何角色/库）；改用本机共享 CI PG `127.0.0.1:25432`（stockdepth_ci/stockdepth_ci_admin，PG 16.16，已验证连通且满足 test-integration.cjs 全部断言）。运行方式：`apps/backend/tests/run-ci-suites.sh {security|integration|all}`（包装器：node22+py311 前置 PATH、临时移开根 .env 并 trap 恢复，满足 cleanCheckout 要求）。
@@ -16,7 +23,7 @@
 ## 看板
 
 ### 进行中
-- Phase 2 域迁移：auth 域（下一个）。
+- Phase 2 域迁移准备：集成 characterization 套件（`tests/integration/`，真实后端+临时库@CI PG 25432）。harness 已建；core/auth 两域 characterization 编写中→跑通后作为迁移前基线，再按 auth → account → analysis/jobs → market → paper → admin 逐域重构。
 
 ### 阻塞
 - （无）

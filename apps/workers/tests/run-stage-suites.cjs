@@ -83,14 +83,33 @@ if (selected.length && activeSuites.length !== selected.length) {
 const results = [];
 async function main() {
   const adminUrl = await pickAdminUrl();
-  const admin = postgres(adminUrl.toString(), { max: 1, connect_timeout: 10, onnotice() {} });
+  // The tunnel can drop mid-run (watchdog outside our control). A dead admin
+  // connection would otherwise leave `create database` pending forever with an
+  // empty event loop — node would exit 0 silently. Every admin operation
+  // reconnects once on failure, and a referenced watchdog guarantees the run
+  // always reports.
+  const watchdog = setTimeout(() => {
+    console.error('[w3-stage-suites] WATCHDOG: run exceeded its budget; failing');
+    process.exit(1);
+  }, Number(process.env.W3_STAGE_WATCHDOG_MS || 40 * 60 * 1000));
+  let admin = postgres(adminUrl.toString(), { max: 1, connect_timeout: 10, idle_timeout: 0, onnotice() {} });
+  async function withAdmin(operation) {
+    try {
+      return await operation(admin);
+    } catch (error) {
+      console.error('[w3-stage-suites] admin connection failed; reconnecting:', error instanceof Error ? error.message : String(error));
+      try { await admin.end({ timeout: 2 }); } catch { /* dead already */ }
+      admin = postgres(adminUrl.toString(), { max: 1, connect_timeout: 10, idle_timeout: 0, onnotice() {} });
+      return await operation(admin);
+    }
+  }
   try {
     for (const suite of activeSuites) {
       const database = suite.prefix + randomUUID().replaceAll('-', '');
       const started = Date.now();
-      await admin.unsafe(`create database "${database}"`);
+      await withAdmin(connection => connection.unsafe(`create database "${database}"`));
       const suiteUrl = new URL(adminUrl); suiteUrl.pathname = '/' + database;
-      const client = postgres(suiteUrl.toString(), { max: 1, onnotice() {} });
+      const client = postgres(suiteUrl.toString(), { max: 1, idle_timeout: 0, onnotice() {} });
       try {
         await migrate(drizzle(client), { migrationsFolder: path.join(root, 'apps/web/lib/db/migrations') });
         await client.end();
@@ -117,14 +136,16 @@ async function main() {
         console.error(`[w3-stage-suites] ${suite.name}: ${status} (${results[results.length - 1].durationMs}ms)`);
       } finally {
         try { await client.end(); } catch { /* already closed */ }
-        try { await admin.unsafe(`drop database if exists "${database}" with (force)`); } catch (error) { console.error(`[w3-stage-suites] drop failed:`, error instanceof Error ? error.message : error); }
+        try { await withAdmin(connection => connection.unsafe(`drop database if exists "${database}" with (force)`)); } catch (error) { console.error(`[w3-stage-suites] drop failed:`, error instanceof Error ? error.message : error); }
       }
     }
   } finally {
+    clearTimeout(watchdog);
     try { await admin.end(); } catch { /* already closed */ }
     try { fs.rmSync(runtimeBin, { recursive: true, force: true }); } catch { /* best effort */ }
     console.log(JSON.stringify({ suite: 'w3-stage-suites', results }, null, 2));
     if (results.some((result) => result.status !== 'passed')) process.exitCode = 1;
+    else if (results.length !== activeSuites.length) process.exitCode = 1;
   }
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

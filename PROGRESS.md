@@ -23,12 +23,13 @@
 ## 看板
 
 ### 进行中
-- Phase 2 域迁移：**analysis/jobs 域**（下一个）。auth、account 已完成（见下）。
+- Phase 2 域迁移：**market 域**（下一个）。auth、account、analysis/jobs 已完成（见下）。
 
 ### 域迁移进度（wire diff 对照 `tests/integration/__baseline__/pre-migration.json`）
 - ✅ **auth**：业务入 `services/authentication.ts`，wire diff **CLEAN**，auth 11/11。
-- ✅ **account**：业务入 `services/account.ts`；`/api/account/activity` 从 admin-data.ts 迁回 account 域（P-04）；新增 account 域测试 8/8（含 409/200+error/软删 tombstone）；wire diff **CLEAN**。**附带修复既有 bug（见日志第 5 段，wire 500→409，已报备）**。
-- ⬜ analysis/jobs → market → paper → admin（按序）。
+- ✅ **account**：业务入 `services/account.ts`；`/api/account/activity` 迁回 account 域（P-04）；account 测试 8/8；wire diff **CLEAN**；23505→409 修复（已裁决批准）。
+- ✅ **analysis/jobs**：业务+事务入 `services/analysis-jobs.ts`（createAnalysisJob 扣积分/锁账户/固定模型版本事务、findJobDetail json_agg、findJobReport、delete/restore/listDeleted、setVisibility/retryJob 包装 core）；6 个路由文件薄化（HTTP 编解码+守卫+状态码，保留 RequestTiming/ETag/304/表单式解析等既有行为）；`dates.ts` 抽公共 today()。analysis 测试 13/13；wire diff **CLEAN（48）**；单测 28/28；test-security 5/5；**test-integration 11/11**（核心分析逻辑无回归）。
+- ⬜ market → paper → admin（按序）。
 
 ### 阻塞
 - （无）
@@ -50,9 +51,16 @@
 - `/api/market/instruments` + 可选报价摘要（latestQuote / ?include=quote，关注列表性能）。
 
 ### 待监工裁决
-1. **23505 重复邮箱 409 修复（wire 变更报备）**：发现既有 bug——drizzle 将 Postgres 错误包装在 `error.cause`（外层 `.code` 为 undefined），故 `updateAccount`  intended 的 `23505→409` 分支一直是死代码，重复邮箱实际返回 **500**。已用 `pgErrorCode()`（unwrap `.cause`）修复 `services/account.ts` 与全局 `toErrorHttpResponse`，恢复契约 §1.1 的 **409 `{error:'That email is already registered.'}`**。**wire 影响：重复邮箱更新 500→409**（恢复文档意图，契约合规）。account.test.ts 已断言 409。如认为应保持 500 现状请指示（可回退）。另：`services/admin-actions.ts:134` 的 `dbErrorCode` 日志同样受此包装影响（恒为 'unknown'），留待 admin 域迁移一并修。
+1. ~~**23505 重复邮箱 409 修复**~~ **已裁决批准（第 6 轮）**：契约 §1.1 本就规定 409 冲突语义，500 是 drizzle `.cause` 包装导致的死分支 bug；修复属契约合规而非 wire 破坏。`pgErrorCode()` 已落地（updateProfile + 全局 handler）。`admin-actions.ts` dbErrorCode 日志修复留待 admin 域（已批准）。serviceStatuses 快照归一化已批准——范围严格限于机器派生非确定字段（ps 扫描/TCP 探活），不扩大到业务字段。
 
 ## 日志
+
+### 2026-12-31（第 6 段）
+- **任务**：Phase 2 analysis/jobs 域迁移（第 3 个域，最复杂）。
+- **产出**：新增 `services/analysis-jobs.ts`（createAnalysisJob 事务[lockBillingAccounts→pinModelVersions→ensureInstrument→insert→mutateCredits]、listJobs、findJobDetail[json_agg reports/calls + resumptionHistory]、findJobReport、deleteJob、restoreJob、listDeletedJobs、setVisibility、retryJob）；`dates.ts#todayInTradeZone`（抽公共 Asia/Hong_Kong today）；重写 6 个路由文件为薄 HTTP 层。
+- **保留的既有行为**：create 的 malformed-JSON→500（safeParse(await request.json()) 不 catch）、402 积分不足、ModelSelectionError→400（service 内捕获）；detail 的 RequestTiming/ETag/304/属主隔离；visibility 内联 origin 检查→等价 ensureTrustedOriginOrThrow；retry 的 1024 字节上限/strict body/503 兜底；delete/restore 的 404 语义；deleted 列表。
+- **验证**：`tsc --noEmit` 绿；analysis 13/13；集成全量 38/38（core6+auth11+account8+analysis13）；wire diff **CLEAN（48）**；单测 28/28；`test-security.cjs` 5/5；`test-integration.cjs` **11/11**（resume-with-models/analysis-retry/model-availability/admin-concurrency 等核心套件，证明扣积分/模型固定/续跑逻辑无回归）。
+- **备注**：create-success（带模型配置）路径未在本域集成测试覆盖（需模型配置 provisioning）；由 test-integration 核心套件 + wire 快照 create-invalid/nomodel + 逐字迁移保证。后续如需可加 model-fixture 种子测试。
 
 ### 2026-12-31（第 5 段）
 - **任务**：Phase 2 account 域迁移（第 2 个域）。

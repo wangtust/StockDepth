@@ -20,6 +20,7 @@ from dotenv import load_dotenv
 from stockdepth.data.utils import safe_ticker_component
 from stockdepth.providers.api_key_env import get_api_key_env
 from stockdepth.providers.model_catalog import MODEL_OPTIONS
+from stockdepth.runtime_env import validate_server
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -491,6 +492,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def main() -> None:
+    validate_server()
     host = os.environ.get("STOCKDEPTH_WEB_HOST", "0.0.0.0")
     port = int(os.environ.get("STOCKDEPTH_WEB_PORT", "8008"))
     server = ThreadingHTTPServer((host, port), Handler)

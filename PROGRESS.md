@@ -7,11 +7,23 @@
 ## 看板
 
 ### 进行中
-- [2026-12-31] Phase 3 收尾：F2 黑名单式收窄 + F8 Dockerfile 3.11（均已获监工批准，待实施）
-- [2026-12-31] Phase 4：ARCHITECTURE.md 重写 + ADR + runbook（含 node22/.env 门禁说明，裁决#2）+ E2E 冒烟
+- [2026-12-31] Phase 4a：ARCHITECTURE.md 重写 + docs/adr/ + runbook（部署/备份/回滚/隧道；含 node22/.env 门禁说明，裁决#2）
+- [2026-12-31] Phase 4b：E2E 冒烟脚本（stockdepth_w4，端口 8104/3104）
 
 ### 阻塞
 （无）
+
+### 已完成（Phase 3 收尾，第 2 轮指导后）
+- [2026-12-31] **Phase 3 Python 保守加固全部完成（F1–F9，wire 零变更）**：
+  - F1 alpha-vantage 有界超时+瞬时重试（830d5cd）
+  - F4 四家族 LLM 客户端 timeout 回退默认（93ea846，alias 实证修正）
+  - F3 /api/start body 2MiB 上限（89b5fb5）
+  - F5 runtime_env 集中校验 fail-fast（db05f08）
+  - F7 错误分类+internal 泛化（1812bed）
+  - F6 访问日志一行式 + F9 60s 请求超时（13add56）
+  - F2 静态服务黑名单收窄（bad9416，监工批准）
+  - F8 Dockerfile 3.11 对齐（15858b2，监工批准）
+  - 门禁：test-python.py **399 passed**（360→399，+39 新单测），每步全绿；live 冒烟覆盖 fail-fast/body 上限/错误泛化/访问日志/超时/静态 404-200。仍开放：F10（文档化）、F11（WEB_HOST 默认值，待监工单独确认）、runner JSON lines（缓行）。
 
 ### 已完成（第 2 轮指导后新增）
 - [2026-12-31] **schema 表清单扫描器（集成阻断项，监工置顶）**：W3 schema 拆分会使三处正则扫描（initialize-database.cjs:26、database-v2.ts:82、database-integrity.ts:29）退化为 0 表。新增 `scripts/lib/schema-tables.cjs`（合并扫描 schema.ts + schema/*.ts 递归、去重、零表即抛错防静默退化），三处调用点改用；fixture 单测 `scripts/tests/schema-tables.test.cjs` 6/6 过（旧单文件/barrel 混合/嵌套/去重/零表/缺源）。验证：(a) 单测过；(b) 本 worktree 旧布局 test-integration **11/11 过（29s）**；(c) `git show refactor/w3-core` 物化新布局 → 提取 **32 表、与旧布局集合一致**。
@@ -66,3 +78,5 @@
 - **F7 错误分类**（1812bed）与 **F6/F9**（13add56）细节见看板；两者均 live 冒烟 + suite 376 过。
 - Phase 3 剩余（已批准）：F2 黑名单式静态收窄、F8 Dockerfile 3.11 对齐——下一步实施。
 - 待办（监工排期）：集成时复跑 lint 下调 --max-warnings（裁决#4）；Phase 4 runbook+ADR 收编 node22/.env 门禁说明（裁决#2）；收尾 apps/backend 加 tsx devDep（集成预备#5）。
+- **Phase 3 收尾完成**：F2 黑名单收窄（bad9416）+ F8 Dockerfile 3.11（15858b2）。F2 首版 translate_path 漏了 path 参数（TypeError）且误伤 `~/.local` 祖先隐藏目录——修正为「仅对服务相对路径判定」并补 23 单测 + live 冒烟（源码/pycache/.env→404，viewer 资产/api→200，0 traceback）。审计文档 §7/§9 已回写实施状态与提交号。test-python **399 passed**。Phase 3（F1–F9）全部落地，wire 零变更。
+- 下一步：Phase 4a 文档（ARCHITECTURE.md 重写、docs/adr/、runbook），随后 4b E2E 冒烟。

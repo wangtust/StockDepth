@@ -138,15 +138,15 @@ analyst_concurrency∈{1,2,4}、max_tool_rounds 1..20、memory_owner 正整数�
 
 | # | 发现 | 严重度 | 提案（最小改动） |
 | --- | --- | --- | --- |
-| F1 | `alpha_vantage_common._make_api_request` 的 `requests.get` 无 timeout | 高（可挂死分析线程） | 加 `timeout=(5, 30)` 类有界超时 + 至多 1 次幂等重试（GET）；保持异常类型兼容 |
-| F2 | 静态服务暴露 `stockdepth/api` 全部文件（含 .py 源码、__pycache__）；且无密码时鉴权全开 | 中（内网服务，Basic 已配时仅认证用户可见） | 静态服务白名单化（index.html/app.js/style.css/favicon），其余 404；不改 /api/* |
-| F3 | `read_json_body` 无 Content-Length 上限 | 低 | 加上限（如 2 MiB，远超合法 payload）返回 400 |
+| F1 | `alpha_vantage_common._make_api_request` 的 `requests.get` 无 timeout | 高（可挂死分析线程） | **已实施（830d5cd）**：(5, 30)s 有界超时 + 瞬时网络错误 1 次有界重试（0.5s 退避）；HTTP 状态/限流不重试，异常类型兼容 |
+| F2 | 静态服务暴露 `stockdepth/api` 全部文件（含 .py 源码、__pycache__）；且无密码时鉴权全开 | 中（内网服务，Basic 已配时仅认证用户可见） | **已实施（bad9416，监工批准黑名单式）**：translate_path 拒绝 .py/.pyc/.pyo/.pyd、__pycache__、隐藏条目（仅对服务相对路径判定，~/.local 祖先不误伤）；/api/* 不变；白名单化留作后续 ADR |
+| F3 | `read_json_body` 无 Content-Length 上限 | 低 | **已实施（89b5fb5）**：2 MiB 上限，超限 400 {error}；HTTP/1.0 关连语义下未读残 body 安全 |
 | F4 | ~~Anthropic/Google/Azure 客户端无 timeout 默认值~~ **实证修正（2026-12-31）**：langchain 各客户端的 `timeout` kwarg 经字段 alias/真实字段生效（ChatOpenAI/Azure→`request_timeout` alias=timeout；ChatAnthropic→`default_request_timeout` alias=timeout；ChatGoogle→真实 `timeout` 字段），trading_graph 的 600s 预算在 SaaS 路径**有效**；显式 `None` 才会禁用 SDK 默认。真实缺口＝**直接构造（CLI 等）无 timeout 回退默认**（openai-compatible 分支原有 setdefault 即此模式） | 中 | 四家客户端 get_llm 统一 `setdefault("timeout", 600)` 回退（caller 显式值优先；SaaS 路径 no-op）——**已实施** |
-| F5 | 配置分散、无启动 fail-fast 汇总 | 中 | 新增 `stockdepth/runtime_env.py`：集中声明 server/runner 启动所需 env、类型与范围校验，启动时一次性校验并报错（不改变各变量语义；只增不改） |
-| F6 | 无结构化日志；server 访问日志手写 | 低 | runner 侧加 JSON lines 可选开关（默认关，保持现格式——失败标记字符串原样保留）；server 访问日志加方法/路径/状态/耗时一行式（不记 body/凭据） |
-| F7 | 错误无分类层级，`str(exc)` 直出可能带路径 | 低-中 | 内部异常分类（validation/upstream-quota/upstream-rate-limit/internal）仅用于日志与可选 `code` 附加字段（additive，workers 只读 `error`，兼容）；internal 类错误消息泛化 |
-| F8 | Dockerfile `python:3.12-slim` vs CI/lock 3.11 | 低 | 改 `python:3.11-slim` 对齐（需监工知会部署侧） |
-| F9 | ThreadingHTTPServer 无请求读超时（慢速客户端占线程） | 低 | Handler 设 `timeout` 属性（如 60s）；内部服务风险低，属顺手加固 |
+| F5 | 配置分散、无启动 fail-fast 汇总 | 中 | **已实施（db05f08）**：`stockdepth/runtime_env.py` 表驱动校验（端口/并发/轮次/重试/JOB_ID/目录/RPM），server.main 与 analysis_runner.main 启动即验、错误点名汇总；default_config 强制转换报错点名变量；未知变量不拒（前向兼容） |
+| F6 | 无结构化日志；server 访问日志手写 | 低 | **已实施（13add56，保守范围）**：server 访问日志一行式（ISO 时间戳+请求行+状态+字节+耗时；不记 body/头/凭据）。runner JSON lines 开关**缓行**：web_runner.log 是消费件（失败标记+管理员展示），JSON 化属 wire 相邻行为变更且无当前消费方——「不记密钥/提示词正文」要求已由既有脱敏+usage.py 设计满足；理由记录于此，如需再议 |
+| F7 | 错误无分类层级，`str(exc)` 直出可能带路径 | 低-中 | **已实施（1812bed）**：`api/errors.py` 分类 quota→rate_limit→upstream→validation→internal；internal 响应泛化+细节进服务日志；validation/provider 文案原样；runner 失败日志追加 (category=…) 后缀（`Analysis failed:` 标记保留）；{error} 形状与 400 状态码不变；可选 `code` 字段留待有消费方时再加 |
+| F8 | Dockerfile `python:3.12-slim` vs CI/lock 3.11 | 低 | **已实施（15858b2，监工批准）**：python:3.11-slim，与 lock/CI/sd311 实测一致 |
+| F9 | ThreadingHTTPServer 无请求读超时（慢速客户端占线程） | 低 | **已实施（13add56）**：Handler timeout=60（worker 客户端 30s abort 之上留裕量）；停滞客户端实测到点断开并记一行日志 |
 | F11 | server.py 代码默认 `STOCKDEPTH_WEB_HOST=0.0.0.0`，README 宣称默认 127.0.0.1（文档与代码不一致；Dockerfile 已显式 0.0.0.0 不受影响） | 中 | 代码默认改 127.0.0.1 与文档对齐；需要外暴的部署已显式设置该变量。待监工确认后实施 |
 | F10 | `usage.json`/报告写入无文件锁；同 run 并发写依赖单 runner 假设 | 低 | RunnerRegistry 已保证同 key 单进程；文档化该不变量即可，不加锁（避免过度工程） |
 
@@ -159,8 +159,8 @@ analyst_concurrency∈{1,2,4}、max_tool_rounds 1..20、memory_owner 正整数�
 - `scripts/ci/test-python.py` 基线：**通过**——360 passed, 1 deselected, 83 subtests passed, 13.04s（解释器 sd311，离线护栏生效，无外联）。详见 w4-baseline.md。
 - 测试质量：conftest 提供离线网络护栏（非回环连接直接 AssertionError）、占位 API key、mock_llm_client fixture；测试覆盖 provider 能力表、限流、结构化输出、检查点恢复、成本、进度报告、stage2–4 等。
 
-## 9. 待监工裁决
+## 9. 裁决记录与 Phase 3 完成状态（2026-12-31）
 
-1. F8（Dockerfile 3.11 对齐）涉及部署镜像变更，请确认。
-2. F2 白名单化若担心影响未知静态消费方，可先只做「拒绝 .py/__pycache__/隐藏文件」的黑名单式收窄（更保守），请指示。
-3. Phase 3 加固顺序建议：F1 → F4 → F3 → F5 → F7 → F6 → F9（F2/F8 待裁决后做）；每步后跑 test-python.py 证明不回归。
+- 监工第 2 轮批复：F2 黑名单式收窄批准（白名单暂不做，如需再出 ADR）；F8 Dockerfile 3.11 对齐批准；Phase 3 顺序 F1→F4→F3→F5→F7→F6→F9 批准，每步后 test-python.py。
+- **Phase 3 全部完成**：F1(830d5cd) F4(93ea846) F3(89b5fb5) F5(db05f08) F7(1812bed) F6+F9(13add56) F2(bad9416) F8(15858b2)。测试 360→399 passed（+39：runtime_env 8、错误分类 8、静态收窄 23），每步 test-python.py 全绿，关键路径 live 冒烟（fail-fast/body 上限/错误泛化/访问日志/超时/静态 404-200）。
+- 仍开放：F10（单 runner 不变量文档化，随 Phase 4 架构文档）；F11（WEB_HOST 默认值 0.0.0.0→127.0.0.1，涉部署行为，待监工单独确认）；runner JSON lines（缓行，见 F6 行）。

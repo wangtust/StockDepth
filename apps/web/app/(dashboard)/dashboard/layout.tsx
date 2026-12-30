@@ -11,12 +11,12 @@ import {
   BriefcaseBusiness,
   CandlestickChart,
   Globe,
+  LayoutDashboard,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
-  Shield,
-  UserCircle
+  Shield
 } from 'lucide-react';
 
 const navGroups = [
@@ -32,7 +32,7 @@ const navGroups = [
   {
     label: 'Account',
     items: [
-      { href: '/dashboard', icon: UserCircle, label: 'Account' },
+      { href: '/dashboard', icon: LayoutDashboard, label: 'Overview' },
       { href: '/dashboard/general', icon: Settings, label: 'General' },
       { href: '/dashboard/activity', icon: Activity, label: 'Activity' },
       { href: '/dashboard/security', icon: Shield, label: 'Security' }

@@ -67,7 +67,7 @@ export function StatCard({
             <p className={cn("mt-1.5 text-2xl font-bold tracking-tight tabular lg:text-3xl", TONE_VALUE[tone])}>
               {value}
             </p>
-            {detail && <p className="mt-1 truncate text-sm text-muted-foreground">{detail}</p>}
+            {detail && <p className="mt-1 text-sm leading-5 text-muted-foreground">{detail}</p>}
           </>
         )}
       </div>

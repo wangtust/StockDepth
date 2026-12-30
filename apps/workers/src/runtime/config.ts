@@ -18,7 +18,7 @@ export function positiveIntegerFromEnv(name: string, fallback: number): number {
 
 export function boundedFromEnv(name: string, fallback: number, max: number): number {
   const value = Number(process.env[name]);
-  return Number.isInteger(value) && value > 0 ? Math.min(value, max) : Math.min(10, max);
+  return Number.isInteger(value) && value > 0 ? Math.min(value, max) : fallback;
 }
 
 export function booleanFlagFromEnv(name: string): boolean {

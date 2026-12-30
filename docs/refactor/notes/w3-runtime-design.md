@@ -34,12 +34,12 @@
 - `runtime/heartbeat.ts` — `startHeartbeat({intervalMs, renew, onLost?, logger, jobId?})`：封装现有 `setInterval(async()=>{if(renewing)return;...}, lease/3)` 模式（重入保护 + LostOwnershipError→onLost）；三个 worker 的租约心跳统一走它。intervalMs 计算（lease/3 向下取整）不变。
 - `runtime/shutdown.ts` — `createShutdownCoordinator({graceMs, logger})`：SIGTERM/SIGINT → `isShuttingDown()` 置位、停止领取新任务、`whenShutdown()` 供主循环等待在途任务（上限 graceMs，之后让租约自然过期退出）；`onSignal` 注册表供 market-worker 的 stopping 标志等价迁移。**语义**：analysis/paper 现状无优雅停机（进程即死、租约过期恢复）——新增 SIGTERM 处理是 CONTRACTS §7 明确要求的增强：收到信号后停止 claim、在途任务继续（其心跳继续续租）直到 graceMs 或任务自然结束，然后退出；grace 内未结束的任务租约过期由其他/重启进程恢复（与现状崩溃恢复同一路径，不新增状态）。
 - `runtime/metrics.ts` — `createMetrics()`：计数器 claimed/completed/failed/retried/skipped + `snapshot()`；analysis 的 worker_metrics 事件扩展计入这些字段（既有字段全保留，additive）；paper/market 周期性输出同构事件。
-- `runtime/poll-loop.ts` — `runPollLoop({name, intervalMs, tick, shouldStop, logger, onLoopError?})`：现状「tick 异常 → 记日志 → sleep(interval) 重试」节奏的泛化（analysis 主循环 catch 行为逐字保留：`Analysis worker polling failed: ...` 事件化）。
+- `runtime/poll-loop.ts` — **决定移除（死代码）**：三个 worker 的 sleep 位置/节奏各不相同（analysis：满并发时 `Promise.race(jobs, sleep)`、内存门禁 sleep、空闲 sleep；paper：仅 claim 为空时 sleep，有任务时连续处理不 sleep；market：批间 500ms 分块等待）。任何统一循环形状都必然改变至少一个 worker 的既有节奏（违反「行为语义不变」硬约束）。收敛方式调整为：worker 保留各自循环形状，统一组装 runtime 原语（logger/heartbeat/shutdown/metrics/config/backoff）；claim/租约 SQL 留在域模块。此解释为最保守方案，已记录。
 
 ## 4. 收敛方案（每 worker 的改动面）
 
-- **analysis-worker**：主循环 → poll-loop（间隔/错误节奏不变）；心跳 → runtime/heartbeat；新增 shutdown 协调（停止 claim、等待在途 ≤graceMs）；日志 → logger（事件名保留）；指标 → metrics（worker_metrics 字段 additive 扩展）。claim SQL/恢复双通道/重试排程/内存门禁/超时三分支：**零改动**。
-- **paper-trader-worker**：主循环 → poll-loop + shutdown；心跳 → heartbeat；日志/指标同上。claim/pin/成本/decision 状态机：**零改动**。
+- **analysis-worker**：保留并发编排循环形状（sleep 位置不变）；心跳 → runtime/heartbeat；新增 shutdown 协调（停止 claim、等待在途 ≤graceMs）；日志 → logger（事件名保留）；指标 → metrics（worker_metrics 字段 additive 扩展）。claim SQL/恢复双通道/重试排程/内存门禁/超时三分支：**零改动**。
+- **paper-trader-worker**：保留「claim 空则 sleep、有任务连续处理」循环形状 + shutdown；心跳 → heartbeat；日志/指标同上。claim/pin/成本/decision 状态机：**零改动**；`processRun` 增加返回值（decision 状态，additive，既有调用方忽略）。
 - **market-worker**：stopping 标志 → shutdown 协调（等价语义：当前批完成后退出）；日志已是 JSON → logger 统一（字段 additive）；批内心跳在 core/sync（不动 core 行为，仅 market-worker 侧包装）。--once/--initialize-catalog/mock 身份断言：**零改动**。
 - **env**：`apps/workers/env.ts` 保持 dotenv 副作用加载（stage 测试在 import 前改 process.env 的时序依赖它）；新增 `apps/workers/src/runtime/config.ts`：`positiveIntegerFromEnv` 统一实现（替换两处重复 + market bounded 的等价物）、类型化 per-worker 配置读取、启动校验 fail-fast（仅对「非法即危险」的键：租约 <3000 现状是静默回退 90000——**保持回退语义**，fail-fast 只用于新增的显式校验项，如非法 URL/负并发来源；避免改变既有容错行为）。
 

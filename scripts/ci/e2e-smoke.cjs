@@ -169,7 +169,11 @@ async function main() {
     cwd: path.join(root, 'apps/workers'),
     env: { ...process.env, ANALYSIS_WORKER_MOCK: 'true', ANALYSIS_WORKER_POLL_MS: '1000' },
   });
-  await waitForLog(worker, /mock mode/i, 60_000);
+  // Adapted at integration: W3's shared runtime replaced the free-form
+  // "mock mode" banner with structured JSON logging (CONTRACTS §7, fixed key
+  // order event->payload). This pattern keeps the original assertion
+  // strength: worker started AND mock mode confirmed active.
+  await waitForLog(worker, /analysis_worker_started.*"mockMode":true/, 60_000);
   record('worker-ready', started);
 
   // 6) Browser flow. Credentials travel only through the child environment.

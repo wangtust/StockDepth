@@ -38,9 +38,10 @@ import * as r_stripe_webhook_route from './routes/stripe/webhook/route';
 
 dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
 
-// TODO(phase-2): narrow params to Record<string, string> together with the
-// route handler signatures; Promise<any> keeps the current mixed shapes
-// compiling until every route is converted.
+// NOTE: params stay `Promise<any>` here so the heterogeneous route-handler
+// signatures ({ id: string } etc.) assign without per-handler casts. Narrowing
+// to Record<string, string> requires updating every handler's ctx annotation —
+// tracked as a lint residual for the integration phase (W4 eslint ratchet).
 type Handler = (
   request: Request,
   ctx: { params: Promise<any> }

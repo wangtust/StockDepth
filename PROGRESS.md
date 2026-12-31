@@ -58,13 +58,22 @@
 2. ~~additive 字段~~ ✅ **已完成**：`/api/admin/overview` + `accountCount`（billing_accounts 计数）；`/api/market/instruments` + **opt-in** `?include=quote` → 每 item `latestQuote`（core `marketRecords` 批量查询，无 N+1；默认 wire 不变）。集成断言各补（market 8/8 含 2 新、admin overview accountCount）。wire diff 仅 +accountCount（approved additive），latestQuote opt-in 不改默认捕获。集成 80/80。
 3. admin 域迁移 ✅ **已完成**（子批 1+2，见域迁移进度）。
 4. ~~OpenAPI 3.1 spec + docs/api.md~~ ✅ **已完成**：`apps/backend/openapi.yaml`（OpenAPI 3.1，52 paths/59 ops = 契约 58 端点全覆盖 + additive health/ready；YAML 校验通过、无 dangling $ref；文档化 D-01~D-04、`{error}` 形状、429/Retry-After、x-request-id、表单式语义、additive 字段）。人类可读参考 → `docs/refactor/notes/w2-api.md`（docs/ 属 W4，待监工归档为 docs/api.md）。
-5. backend 包 lint 10 条清零（worktree 无 eslint——按 W4-lint-proposal 规则类自查，残差留集成期）。
+5. ~~backend 包 lint 10 条清零~~ ✅ **自查完成**（worktree 无 eslint 配置/W4-lint-proposal——属 W4 未落地）。按规则类自查：`console.*` 0（Phase 1b 已全部换结构化日志）、`@ts-ignore`/`eslint-disable` 0、未使用符号——**修复我范围内 3 处**（market 两路由未用 `user` 变量、admin-data.ts 未用 `isNull` 导入；`tsc --noUnusedLocals --noUnusedParameters` 验证我的文件已清）。**残差（留集成期随 W4 eslint ratchet 统一清）**：① `server.ts` Handler 的 `Promise<any>`（异构 handler 签名所致，收窄需改约 10 处 handler ctx 注解，已注释说明）；② `packages/core/src/analysis/model-availability.ts` 两处未用导入（**W3 所有权，越界禁改**）。确切「10 条」基线需 W4 eslint 落地后比对。
 6. 最终门禁全量复跑（tsc/单测/集成 80/security/test-integration）→ Phase 3 完成报告 → 宣布待集成+冻结。
 
 ### 待监工裁决
 1. ~~**23505 重复邮箱 409 修复**~~ **已裁决批准（第 6 轮）**：契约 §1.1 本就规定 409 冲突语义，500 是 drizzle `.cause` 包装导致的死分支 bug；修复属契约合规而非 wire 破坏。`pgErrorCode()` 已落地（updateProfile + 全局 handler）。`admin-actions.ts` dbErrorCode 日志修复留待 admin 域（已批准）。serviceStatuses 快照归一化已批准——范围严格限于机器派生非确定字段（ps 扫描/TCP 探活），不扩大到业务字段。
 
 ## 日志
+
+### 2026-12-31（第 14 段）
+- **任务**：Phase 3 项 3——backend 包 lint 自查（worktree 无 eslint，按规则类自查）。
+- **产出/发现**：
+  - `console.*` 残留 0（Phase 1b 已全量替换为结构化 logger）；`@ts-ignore`/`@ts-expect-error`/`eslint-disable` 残留 0。
+  - 未使用符号（`tsc --noUnusedLocals --noUnusedParameters` 自查）：**修复我范围内 3 处**——`routes/market/instruments/route.ts` 与 `[id]/route.ts` 的未用 `user` 变量（改 `await requireUser();`，守卫+日志副作用保留）、`services/admin-data.ts` 未用 `isNull` 导入（移除）。我的 `apps/backend/src/**` 现已零未用符号。
+  - **残差（记录，留集成期）**：① `server.ts` Handler `Promise<any>`（收窄需同步改约 10 处 handler ctx 注解，已试——`Record<string,string>` 不可赋给 `{id:string}`，故保留 + 注释说明）；② `packages/core/src/analysis/model-availability.ts` 两处未用导入（`isNull`/`analysisJobs`，**W3 所有权，禁改**）。
+- **验证**：`tsc --noEmit` 绿；market 8/8（requireUser 改动无回归）；noUnusedLocals 自查我的文件清零。
+- **备注**：确切「10 条 backend 警告」基线需 W4 eslint 配置落地后比对；本轮按规则类（any/console/未用符号/抑制注释）自查并清理我范围内项。
 
 ### 2026-12-31（第 13 段）
 - **任务**：Phase 3 项 2——OpenAPI 3.1 spec + API 文档。

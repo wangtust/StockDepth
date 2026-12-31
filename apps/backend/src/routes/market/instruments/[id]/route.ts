@@ -16,7 +16,7 @@ const detailQuerySchema = z.object({
 });
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await requireUser();
+  await requireUser();
   const { id } = await params;
   const instrumentId = parseWith(instrumentIdSchema, id, { message: 'Invalid query' });
   const query = parseQuery(detailQuerySchema, new URL(request.url), { message: 'Invalid query' });

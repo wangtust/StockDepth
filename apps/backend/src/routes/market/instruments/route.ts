@@ -17,7 +17,7 @@ const listQuerySchema = z.object({
 });
 
 export async function GET(request: Request) {
-  const user = await requireUser();
+  await requireUser();
   const query = parseQuery(listQuerySchema, new URL(request.url), { message: 'Invalid query' });
   return NextResponse.json(await market.listInstruments(
     { q: query.q, before: query.before, limit: query.limit ?? 30 },

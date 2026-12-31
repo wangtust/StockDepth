@@ -1,5 +1,5 @@
 import net from 'node:net';
-import { and, desc, eq, ilike, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, lt, or, sql } from 'drizzle-orm';
 import { db } from '@core/db/drizzle';
 import {
   adminAuditLogs,

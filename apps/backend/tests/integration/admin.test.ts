@@ -46,6 +46,9 @@ test('non-admin (member) admin access is rejected with 403', async () => {
 test('admin read-only endpoints return 200 with expected top-level shapes', async () => {
   const overview = await adminClient.json<Record<string, unknown>>('/api/admin/overview');
   assert.ok('userCount' in overview && 'activeUserCount' in overview && 'jobStatusRows' in overview && 'creditRows' in overview && 'recentFailures' in overview && 'recentAuditLogs' in overview);
+  // Additive (W1-approved): accountCount = billing-account count (admin+member seeded ≥ 2).
+  assert.equal(typeof overview.accountCount, 'number');
+  assert.ok((overview.accountCount as number) >= 2);
 
   const users = await adminClient.json<{ rows: unknown[] }>('/api/admin/users');
   assert.ok(Array.isArray(users.rows));

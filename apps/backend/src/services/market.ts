@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
 import { db } from '@core/db/drizzle';
 import { analysisDecisions, analysisJobs, dailyPrices, instruments } from '@core/db/schema';
 import { jobModelFields } from '@core/analysis/job-models';
-import { listInstruments as coreListInstruments, instrumentDetail as coreInstrumentDetail } from '@core/market/service';
+import { listInstruments as coreListInstruments, instrumentDetail as coreInstrumentDetail, marketRecords, quoteDTO } from '@core/market/service';
 
 /**
  * Market data access + orchestration (CONTRACTS §6). The catalogue reads delegate
@@ -10,8 +10,24 @@ import { listInstruments as coreListInstruments, instrumentDetail as coreInstrum
  * (which carried SQL in the route) live here.
  */
 
-export function listInstruments(opts: { q?: string; before?: number; limit?: number }) {
-  return coreListInstruments(opts);
+/**
+ * Catalogue list. With `includeQuote`, attaches an optional `latestQuote`
+ * summary per item using a single batched marketRecords query (no N+1). The
+ * default (no include) response is byte-identical to the frozen baseline.
+ */
+export async function listInstruments(opts: { q?: string; before?: number; limit?: number }, options: { includeQuote?: boolean } = {}) {
+  const page = await coreListInstruments(opts);
+  if (!options.includeQuote) return page;
+  const ids = page.instruments.map((item) => item.id);
+  if (ids.length === 0) return page;
+  const records = await marketRecords(ids);
+  return {
+    ...page,
+    instruments: page.instruments.map((item) => {
+      const record = records.get(item.id);
+      return { ...item, latestQuote: record?.quote ? quoteDTO(record.instrument, record.quote) : null };
+    })
+  };
 }
 
 export function getInstrumentDetail(id: number, opts: { before?: string; limit?: number }) {

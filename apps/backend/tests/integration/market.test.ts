@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startTestBackend, seedInstrument, type TestBackend } from './harness';
+import { startTestBackend, seedInstrument, seedPriceSnapshot, type TestBackend } from './harness';
 
 // Characterization of the market domain: catalogue list/detail, the decisions
 // chart query, and the admin-only sync toggle. Instruments are seeded via SQL.
@@ -28,6 +28,32 @@ test('GET /api/market/instruments lists seeded instruments', async () => {
   const body = await res.json() as { instruments: { id: number; symbol: string }[]; nextCursor: unknown };
   assert.ok(Array.isArray(body.instruments));
   assert.ok(body.instruments.some((i) => i.id === id && i.symbol === 'MSFT'));
+  // Default (no include) must NOT carry latestQuote — frozen baseline shape.
+  assert.ok(!('latestQuote' in body.instruments.find((i) => i.id === id)!));
+});
+
+test('GET /api/market/instruments?include=quote attaches latestQuote (additive, batched)', async () => {
+  const id = await seedInstrument(be.sql, { symbol: 'QUOTED', exchange: 'NASDAQ' });
+  await seedPriceSnapshot(be.sql, id, '123.45', 'USD', 'yahoo');
+  const res = await memberClient.req('/api/market/instruments?q=QUOTED&include=quote');
+  assert.equal(res.status, 200);
+  const body = await res.json() as { instruments: { id: number; latestQuote?: { source: string; currency: string; price: string } | null }[] };
+  const item = body.instruments.find((i) => i.id === id);
+  assert.ok(item);
+  assert.ok(item.latestQuote, 'latestQuote must be present with include=quote');
+  assert.equal(item.latestQuote!.source, 'yahoo');
+  assert.equal(item.latestQuote!.currency, 'USD');
+  assert.ok('price' in item.latestQuote!);
+});
+
+test('GET /api/market/instruments?include=quote leaves quote-less instruments with null latestQuote', async () => {
+  const id = await seedInstrument(be.sql, { symbol: 'NOQUOTE', exchange: 'NASDAQ' });
+  const res = await memberClient.req('/api/market/instruments?q=NOQUOTE&include=quote');
+  assert.equal(res.status, 200);
+  const body = await res.json() as { instruments: { id: number; latestQuote?: unknown }[] };
+  const item = body.instruments.find((i) => i.id === id);
+  assert.ok(item);
+  assert.equal(item.latestQuote, null);
 });
 
 test('GET instruments detail: 404 for missing, 200 shape for seeded', async () => {

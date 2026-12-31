@@ -23,13 +23,18 @@ import { managedWorkerStatus } from '@core/server/service-health';
  */
 
 export async function getOverview() {
-  const [userCount, activeUserCount, jobStatusRows, creditRows, recentFailures, recentAuditLogs] =
+  const [userCount, activeUserCount, accountCount, jobStatusRows, creditRows, recentFailures, recentAuditLogs] =
     await Promise.all([
       (async () => {
         const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(users);
         return row?.count ?? 0;
       })(),
       db.select({ count: sql<number>`count(*)::int` }).from(users).where(eq(users.status, 'active')),
+      // Additive (W1-approved): billing-account count alongside user counts.
+      (async () => {
+        const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(billingAccounts);
+        return row?.count ?? 0;
+      })(),
       db.select({ status: analysisJobs.status, count: sql<number>`count(*)::int` })
         .from(analysisJobs).groupBy(analysisJobs.status).orderBy(analysisJobs.status),
       db.select({ totalCredits: sql<number>`coalesce(sum(${billingAccounts.analysisCredits}), 0)::int` }).from(billingAccounts),
@@ -60,7 +65,7 @@ export async function getOverview() {
         .limit(8)
     ]);
 
-  return { userCount, activeUserCount, jobStatusRows, creditRows, recentFailures, recentAuditLogs };
+  return { userCount, activeUserCount, accountCount, jobStatusRows, creditRows, recentFailures, recentAuditLogs };
 }
 
 export async function listUsers(query: string) {

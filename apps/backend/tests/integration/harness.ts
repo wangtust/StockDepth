@@ -195,6 +195,19 @@ export async function seedModelConfig(sql: ReturnType<typeof postgres>, options:
   return config.id as number;
 }
 
+/**
+ * Insert a regular-session price snapshot for an instrument (satisfies the
+ * price_snapshots check constraint: priceType='regular_unadjusted',
+ * session='regular', price>0). Used to exercise latestQuote summaries.
+ */
+export async function seedPriceSnapshot(sql: ReturnType<typeof postgres>, instrumentId: number, price = '123.45', currency = 'USD', source = 'yahoo'): Promise<number> {
+  const [row] = await sql`
+    insert into price_snapshots (instrument_id, price, currency, quoted_at, source, price_type, session)
+    values (${instrumentId}, ${price}, ${currency}, now(), ${source}, 'regular_unadjusted', 'regular')
+    returning id`;
+  return row.id as number;
+}
+
 export async function startTestBackend(): Promise<TestBackend> {
   // Shared model-key ring: set on this process (seedModelConfig encrypts with
   // it via encryptModelKey) and passed to the backend subprocess (the create

@@ -53,18 +53,28 @@
   - `scripts/ci/test-security.cjs` 全绿（5/5 套件，node22+.env 移开模式）。
 - 2026-12-31 环境：CI 工具链 `~/.cache/stockdepth-ci-tools/{node22,py311}`（v22.24.0 / 3.11.18）；共享 CI PG 25432 连通验证。
 
-### 待办（Phase 3，监工第 7/10 轮明确清单）
-1. ~~model-fixture 种子测试~~ ✅ **已完成**（analysis-create.test.ts 4/4：扣积分 happy path 100→99→98、402 不扣、400 模型不可用；harness 共享 keyring 加密合成 key）。
-2. admin 域迁移（分子批，见「进行中」）。
-3. additive 字段：`/api/admin/overview` + 可选 `accountCount`；`/api/market/instruments` 列表项 + 可选报价摘要（latestQuote / ?include=quote，注意列表性能）。
-4. OpenAPI 3.1 spec（覆盖全部端点）+ `docs/api.md`（放 notes 或经监工转 W4 归档）。
-5. backend 包 10 条 lint 警告清零（ratchet 防新增）。
-6. 最终门禁扫描（tsc/单测/集成/security/test-integration 全量复跑）→ 完成报告 → 宣布待集成+冻结。
+### 待办（Phase 3，监工第 7/10/11 轮明确清单）
+1. ~~model-fixture 种子测试~~ ✅ **已完成**（analysis-create.test.ts 4/4）。
+2. ~~additive 字段~~ ✅ **已完成**：`/api/admin/overview` + `accountCount`（billing_accounts 计数）；`/api/market/instruments` + **opt-in** `?include=quote` → 每 item `latestQuote`（core `marketRecords` 批量查询，无 N+1；默认 wire 不变）。集成断言各补（market 8/8 含 2 新、admin overview accountCount）。wire diff 仅 +accountCount（approved additive），latestQuote opt-in 不改默认捕获。集成 80/80。
+3. admin 域迁移 ✅ **已完成**（子批 1+2，见域迁移进度）。
+4. OpenAPI 3.1 spec（apps/backend/openapi.yaml）+ `docs/api.md`。
+5. backend 包 lint 10 条清零（worktree 无 eslint——按 W4-lint-proposal 规则类自查，残差留集成期）。
+6. 最终门禁全量复跑（tsc/单测/集成 80/security/test-integration）→ Phase 3 完成报告 → 宣布待集成+冻结。
 
 ### 待监工裁决
 1. ~~**23505 重复邮箱 409 修复**~~ **已裁决批准（第 6 轮）**：契约 §1.1 本就规定 409 冲突语义，500 是 drizzle `.cause` 包装导致的死分支 bug；修复属契约合规而非 wire 破坏。`pgErrorCode()` 已落地（updateProfile + 全局 handler）。`admin-actions.ts` dbErrorCode 日志修复留待 admin 域（已批准）。serviceStatuses 快照归一化已批准——范围严格限于机器派生非确定字段（ps 扫描/TCP 探活），不扩大到业务字段。
 
 ## 日志
+
+### 2026-12-31（第 12 段）
+- **任务**：Phase 3 项 1——additive 字段（W1 等待，最高优先）。
+- **产出**：
+  - `/api/admin/overview` + `accountCount`（billing_accounts 计数，additive；services/admin-data.ts getOverview 增一路 count 查询）。
+  - `/api/market/instruments` + **opt-in** `?include=quote` → 每 item `latestQuote`（services/market.ts listInstruments 增 includeQuote 选项，core `marketRecords(ids)` **单次批量**取 instruments+latest quotes（selectDistinctOn per instrument），`quoteDTO` 构建；无 N+1）。默认（无 include）wire 不变。routes/market/instruments 解析 include 参数（非 'quote' 值忽略，沿用宽松 query 语义）。
+  - harness 增 `seedPriceSnapshot`（满足 price_snapshots 约束：regular_unadjusted/regular/price>0）。
+  - 集成断言：market.test.ts +2（include=quote 附 latestQuote / 无报价→null / 默认无 latestQuote）；admin.test.ts overview +accountCount 断言。
+- **验证**：`tsc --noEmit` 绿；market 8/8 + admin 7/7；集成全量 **80/80**；单测 28/28；wire diff 对照 pre-migration 基线**仅 +admin-overview.accountCount**（approved additive；latestQuote opt-in 不改默认捕获，market-instruments 仍 CLEAN）。
+- **备注**：accountCount 为 overview 常驻 additive 字段，故基线 diff 出现该新增（预期、已批准）；pre-migration.json 保持为 Phase 2 历史参照不改写。
 
 ### 2026-12-31（第 11 段）
 - **任务**：Phase 2 admin 域子批 2——写操作端点迁移（最重子批）。

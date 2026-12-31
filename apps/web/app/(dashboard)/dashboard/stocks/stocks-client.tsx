@@ -10,7 +10,7 @@ import { ErrorPresentation } from '@/components/error-presentation';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/page-header';
 import { ArrowLeft, ChevronRight, RefreshCcw, Search } from 'lucide-react';
-import { Instrument, Quote, marketTime } from './market-display';
+import { Instrument, Quote, marketTime } from '@/features/common/market-display';
 
 const readOptions = { ...pollingDefaults, shouldRetryOnError: false };
 

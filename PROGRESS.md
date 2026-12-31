@@ -5,7 +5,7 @@
 ## 看板
 
 ### 进行中
-- Phase 2 · 批量页面重写（analysis 范式页已完成，下一个：dashboard 总览 → portfolio → stocks → 账户页 → public jobs）
+- Phase 2 · 批量页面重写：下一个 stocks（列表+详情），随后账户页（general/security/activity）、public jobs、管理端 7 页
 
 ### 阻塞
 - （无）
@@ -67,3 +67,11 @@
 - **范式页端到端演示**（2026-12-31）：本地栈 backend:8101（tsx，STRIPE_SECRET_KEY 本地 dummy）+ web:3101（next dev）+ mock analysis worker。scratch 库 stockdepth_w1 种入带加密演示密钥的 model config（versions 行触发器不可变 → 密钥必须在 INSERT 时写入；监工的旧 config id=1 为 is_active=false，未动它）。E2E 驱动：登录→建任务（扣积分 10→9）→mock worker 完成→报告（market/news/decision）可读取 → **E2E OK**。浏览器冒烟：真实页面渲染 DEMO 任务与报告，390 宽横向溢出 0 px；after 截图存 `docs/refactor/notes/w1-shots/analysis-after-{1440,390}.png`。
   - 截图注意：左下角 "N" 圆泡为 **Next.js dev-mode 指示器**（仅 `next dev` 存在，生产构建无），非产品缺陷；Phase 3 截图需知悉。
 - **Phase 2 · dashboard 总览重写**（2026-12-31）：`features/account/components/dashboard-overview.tsx`（KPI：积分余额/活跃/失败/完成 + 最近分析列表 + 快捷入口 + 邀请码 + RecentlyDeletedJobs）+ `invite-code-card.tsx`（copy 失败 toast）；`app/(dashboard)/dashboard/page.tsx` 改 server 壳（会话门禁 + SSR initialJobs）；侧边栏 "Account"→"Overview"（LayoutDashboard 图标）；StatCard detail 换行修复。浏览器验证：1440/390 横向溢出 0；after 截图入 w1-shots。验证：tsc 0；13/13 套件绿。
+- **Phase 2 · portfolio 拆分**（2026-12-31，监工第 6/7/8 轮指导）：1275 行单页 → `features/portfolio/`（types/api/hooks/valuation + 8 组件）+ page 薄壳：
+  - 五件齐备：估值摘要头（4 StatCard + 自动交易开关 + 披露文案）/持仓表（DataTable：排序列 + 共享报价问题列 + 局滚）/成交表/观察列表（勾选→分析、行点→交易 ticker、删除）/AI 运行（决策卡 + Confirm Paper Trade）；动作栏（创建组合/观察/分析/模拟交易，幂等键+不确定交易重试原样保留）。
+  - URL 状态：tab 用 `lib/url-state.ts`（post-mount replaceState，冻结套件无 router 上下文不能走 useSearchParams）。
+  - `market-display` 迁至 `features/common/`（监工确认无冻结引用）；stocks-client 与旧 page 引用同步更新。
+  - 修复：`useToast` 无 provider 时降级 no-op（冻结套件独立挂载组件会崩）；PaperPayload.defaultModel 改必填可空。
+  - 截图纪律：portfolio before（基线）+ after（含演示数据：组合/观察/成交种子）390+1440 入 w1-shots；溢出 0。
+  - 验证：tsc 0；experience-pages 绿；13/13 全绿；dev server 浏览器冒烟（数据态渲染正确，Incomplete 估值语义保留）。
+- **before 截图基线法**（2026-12-31，监工第 6 轮截图纪律）：`git archive 9587c41 | tar -x -C /tmp/opencode/w1-baseline` + 软链 node_modules + 复制 .env → 在 3101 起基线 dev server 补拍 analysis/dashboard before（390/1440）；portfolio before 直接由当前服务器旧页补拍。基线 worktree 已清理。注意：截图中左下 "N" 圆泡为 next dev 指示器，非产品 UI。

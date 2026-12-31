@@ -147,11 +147,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Access the toast API; must be used under `<ToastProvider>`. */
+/**
+ * Access the toast API. The root layout mounts `<ToastProvider>` for the
+ * whole app; standalone mounts (frozen CI suites render components without
+ * providers) get a no-op implementation instead of a crash.
+ */
 export function useToast(): ToastApi {
-  const context = React.useContext(ToastContext);
-  if (!context) {
-    throw new Error("useToast must be used within <ToastProvider>.");
-  }
-  return context;
+  return React.useContext(ToastContext) ?? NOOP_TOAST;
 }
+
+const NOOP_TOAST: ToastApi = {
+  toast: () => "",
+  dismiss: () => {}
+};

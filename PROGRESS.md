@@ -26,8 +26,7 @@
 ## 看板
 
 ### 进行中
-- Phase 2 域迁移：**admin 域**（最后一个，最重）。按监工第 10 轮策略**分子批**：① 只读数据端点（admin-data.ts 359 行拆 services）→ ② 写操作端点（admin.ts + admin-actions.ts 510 行按 model-configs/users/jobs/pricing/system 分组拆 services/admin-*）；每子批 wire compare CLEAN + 域测试绿即提交。必修：dbErrorCode 日志修复（pgErrorCode）、角色守卫统一 guards（role 变更保持 super）。auth/account/analysis/market/paper 已完成。
-- Phase 3 model-fixture 种子测试（analysis 扣积分 happy path）**已提前完成**（监工第 10 轮认可）。
+- Phase 2 域迁移：**admin 域子批 2（写操作端点）**。子批 1（只读数据端点）已完成：admin-data.ts 359 行 SQL 全部移入 `services/admin-data.ts`，routes/admin-data.ts + admin/jobs/activity + admin/jobs/[id]/details 薄化（requireAdmin 守卫、zod query、保留 RequestTiming/Cache-Control 与 id→404 冻结语义）。admin 只读测试 7/7、wire diff CLEAN、集成 66/66。子批 2：admin.ts（97 行）+ admin-actions.ts（510 行）按 model-configs/users/jobs/pricing/system 分组拆 `services/admin-*`，必修 dbErrorCode 日志修复（pgErrorCode）+ 角色守卫统一（role 变更保持 super）。
 
 ### 域迁移进度（wire diff 对照 `tests/integration/__baseline__/pre-migration.json`）
 - ✅ **auth**：业务入 `services/authentication.ts`，wire diff **CLEAN**，auth 11/11。
@@ -64,6 +63,12 @@
 1. ~~**23505 重复邮箱 409 修复**~~ **已裁决批准（第 6 轮）**：契约 §1.1 本就规定 409 冲突语义，500 是 drizzle `.cause` 包装导致的死分支 bug；修复属契约合规而非 wire 破坏。`pgErrorCode()` 已落地（updateProfile + 全局 handler）。`admin-actions.ts` dbErrorCode 日志修复留待 admin 域（已批准）。serviceStatuses 快照归一化已批准——范围严格限于机器派生非确定字段（ps 扫描/TCP 探活），不扩大到业务字段。
 
 ## 日志
+
+### 2026-12-31（第 10 段）
+- **任务**：Phase 2 admin 域子批 1——只读数据端点迁移。
+- **产出**：新增 `services/admin-data.ts`（getOverview/listUsers/listAccounts/listJobs/getJobDetail/listModels/getSystem/listPricing/getJobsActivity/getJobCallDetails/getJobReport + tcpStatus 私有助手；SQL 逐字自 routes/admin-data.ts 移入，清理 `void os` 死代码）；重写 `routes/admin-data.ts`（8 只读端点薄化：requireAdmin 守卫 + zod query 解析 + 响应 shaping）、`routes/admin/jobs/activity/route.ts`、`routes/admin/jobs/[id]/details/route.ts`（后两者保留 RequestTiming——冻结 200 带 Cache-Control）。
+- **保留的既有行为**：admin 匿名/非admin→403（D-03）；jobsList status 白名单回退 'all'、before 游标非法→undefined（均非 400，业务回退留 service）；jobDetail/details 的 id→404（冻结 404 语义，非 zod 400，故保留手工检查）；details ?report 无属主过滤（admin 越权读任意报告，既有）；system 的 TCP 探活 + managedWorkerStatus + 动态 import concurrency-settings。
+- **验证**：`tsc --noEmit` 绿；admin 只读 7/7；集成全量 66/66；wire diff **CLEAN（48）**；单测 28/28；`test-security.cjs` 5/5。
 
 ### 2026-12-31（第 9 段）
 - **任务**：Phase 3 model-fixture 种子测试（监工第 8 轮建议、第 10 轮认可）——analysis create-success 扣积分 happy path。

@@ -5,6 +5,7 @@
 
 ## 监工指导落实记录
 
+- **第 8 轮（2026-12-31）**：market 验收通过（监工独立复跑 44/44 ✓，1e17dae 收悉）。paper 域要求：(1) characterization 先行——已建 paper.test.ts 并 **stash 验证对原始路由同样 11/11**（确证测试刻画原始行为而非重构结果）；(2) P-09 保守修复在 paper 域落地——**已落地并关闭**（已知业务错误 400+原文案、未知→500 泛化不泄漏、禁用用户竞态维持 400 `Unauthorized`）。admin 域为最后最重（admin-actions 510 行拆分 + dbErrorCode 日志修复），监工建议其前先做 Phase 3 model-fixture 种子测试（analysis 扣积分 happy path）避免收尾堆积——已采纳，admin 前先做 model-fixture 测试。
 - **第 7 轮（2026-12-31）**：analysis/jobs 验收通过（监工独立复跑集成 38/38 ✓，事务边界与既有行为对照获认可）。裁决：(1) create-success 扣积分覆盖缺口→**批准 Phase 3 补 model-fixture 种子测试**（合成模型配置+mock 价格，不外呼）；(2) market 域继续按序，验收标准不变（wire CLEAN+域测试+security 全绿）；(3) Phase 3 清单明确：paper/admin 收尾 + model-fixture 测试 + lint 10 条清零 + OpenAPI + docs/api.md + additive 字段（已并入「待办」）。
 - **第 2 轮（2026-12-31）**：
   - 监工复跑单测 28/28 ✓；test-security/integration 采信。
@@ -24,14 +25,15 @@
 ## 看板
 
 ### 进行中
-- Phase 2 域迁移：**paper 域**（下一个）。auth、account、analysis/jobs、market 已完成（见下）。
+- Phase 2 域迁移：**admin 域**（最后一个，最重：admin-actions 510 行拆分 + dbErrorCode 日志修复）。auth、account、analysis/jobs、market、paper 已完成（见下）。
 
 ### 域迁移进度（wire diff 对照 `tests/integration/__baseline__/pre-migration.json`）
 - ✅ **auth**：业务入 `services/authentication.ts`，wire diff **CLEAN**，auth 11/11。
 - ✅ **account**：业务入 `services/account.ts`；`/api/account/activity` 迁回 account 域（P-04）；account 测试 8/8；wire diff **CLEAN**；23505→409 修复（已裁决批准）。
 - ✅ **analysis/jobs**：业务+事务入 `services/analysis-jobs.ts`；6 路由薄化；`dates.ts` 抽 today()。analysis 13/13；wire diff **CLEAN**；test-integration 11/11。监工独立复跑 38/38 ✓。
-- ✅ **market**：业务+SQL 入 `services/market.ts`（decisions 图表查询、sync 事务；list/detail 委托 core）；4 路由薄化（zod 校验，保留 Invalid query/Invalid date basis/Invalid range 冻结文案；sync 保留 401-匿名/403-非admin 两级语义）。market 6/6；wire diff **CLEAN（48）**；集成 44/44；单测 28/28；security 5/5。**途中集成测试捕获并修复一处重构 bug（id 字符串 schema 误用 parseParams 传对象→999999 误 400，已改 parseWith）**。
-- ⬜ paper → admin（按序）。
+- ✅ **market**：业务+SQL 入 `services/market.ts`；4 路由薄化。market 6/6；wire diff **CLEAN（48）**；集成 44/44。监工独立复跑 44/44 ✓。
+- ✅ **paper**：业务+事务入 `services/paper.ts`（createPortfolio 事务、enqueuePortfolioAnalysis 批量事务、watchlist、trade/decision 执行包装）；7 路由薄化。**P-09 保守修复已落地并关闭**（已知业务错误 400+原文案、未知→500 泛化、禁用用户竞态维持 400 `Unauthorized`）。paper 11/11（**stash 验证：对原始路由同样 11/11，确证 characterization 真实**）；wire diff **CLEAN（48）**；集成 55/55；单测 28/28；security 5/5。
+- ⬜ admin（最后）。
 
 ### 阻塞
 - （无）
@@ -59,6 +61,15 @@
 1. ~~**23505 重复邮箱 409 修复**~~ **已裁决批准（第 6 轮）**：契约 §1.1 本就规定 409 冲突语义，500 是 drizzle `.cause` 包装导致的死分支 bug；修复属契约合规而非 wire 破坏。`pgErrorCode()` 已落地（updateProfile + 全局 handler）。`admin-actions.ts` dbErrorCode 日志修复留待 admin 域（已批准）。serviceStatuses 快照归一化已批准——范围严格限于机器派生非确定字段（ps 扫描/TCP 探活），不扩大到业务字段。
 
 ## 日志
+
+### 2026-12-31（第 8 段）
+- **任务**：Phase 2 paper 域迁移（第 5 个域）+ P-09 保守修复落地。
+- **产出**：新增 `services/paper.ts`（readOverview/readDetails 包装 core；createPortfolio 事务[share user→FOR UPDATE existing→usage check→reset/insert]；updatePortfolioSettings；addWatchlistItem[upsert]/removeWatchlistItem；enqueuePortfolioAnalysis 批量事务[lockBilling→pinModel→per-item ensureInstrument+insert job+mutateCredits+insert run]；executeTrade 直通；executeDecision 错误映射）；重写 7 个 paper 路由为薄层。harness 无新增（复用 seedInstrument 等）。
+- **P-09 关闭**：createPortfolio 不再 catch-all→400+原始消息（泄漏）。已知业务错误（金额校验、'Unauthorized' 禁用竞态、'An active paper portfolio with trading history already exists.'）→ AppError.badRequest 400+原文案；未知 DB 错误→传播至全局 handler→500 泛化（不泄漏）。analyze 的 ModelSelectionError→400 / AmountRangeError→422 在 service 内映射。
+- **保留的既有行为**：paper GET 的 timing.headers()（401/422/200 均带 Cache-Control: private, no-store——故该路由保留显式 getUser+timing，特殊场景）；trades 整体 try/catch（malformed body→400 'Trade failed.' 而非 500）；portfolio/analyze/watchlist 的 `safeParse(await request.json())`（malformed→500）；execute 的 id 校验→400 'Invalid decision.'。
+- **characterization 验证**：paper.test.ts 11/11 对**重构后**代码绿；**git stash 还原原始路由后同样 11/11 绿**（确证测试刻画原始 wire 行为，重构未改变被测行为）。
+- **验证**：`tsc --noEmit` 绿；paper 11/11（双验证）；集成全量 55/55（core6+auth11+account8+analysis13+market6+paper11）；wire diff **CLEAN（48）**；单测 28/28；`test-security.cjs` 5/5。
+- **备注**：trade/decision 执行 happy path（扣现金/持仓变动）在 @core，由核心集成套件覆盖；本域 HTTP 层 pin 住验证/错误映射/401/404/表单式 quirk。
 
 ### 2026-12-31（第 7 段）
 - **任务**：Phase 2 market 域迁移（第 4 个域）。

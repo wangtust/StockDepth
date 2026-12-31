@@ -1,11 +1,7 @@
-import { and, eq } from 'drizzle-orm';
 import { NextResponse } from '@/http';
 import { z } from 'zod';
-import { db } from '@core/db/drizzle';
-import { getUser } from '@/auth';
-import { watchlistItems } from '@core/db/schema';
-import { ensureInstrument } from '@core/market/catalogue';
-import { normalizeTicker } from '@core/market/tickers';
+import { requireUser } from '@/guards';
+import * as paper from '@/services/paper';
 
 const watchlistSchema = z.object({
   ticker: z.string().trim().min(1).max(40),
@@ -14,11 +10,7 @@ const watchlistSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const currentUser = await getUser();
-  if (!currentUser) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
+  const user = await requireUser();
   const parsed = watchlistSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json(
@@ -26,59 +18,17 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
-
-  const ticker = normalizeTicker(parsed.data.ticker);
-  const instrument = await ensureInstrument(ticker);
-  const [item] = await db
-    .insert(watchlistItems)
-    .values({
-      instrumentId: instrument?.id,
-      userId: currentUser.id,
-      ticker,
-      market: parsed.data.market || null,
-      name: parsed.data.name || null,
-      isActive: true,
-      updatedAt: new Date()
-    })
-    .onConflictDoUpdate({
-      target: [watchlistItems.userId, watchlistItems.ticker],
-      set: {
-        instrumentId: instrument?.id ?? null,
-        market: parsed.data.market || null,
-        name: parsed.data.name || null,
-        isActive: true,
-        updatedAt: new Date()
-      }
-    })
-    .returning();
-
+  const item = await paper.addWatchlistItem(user.id, parsed.data);
   return NextResponse.json({ item }, { status: 201 });
 }
 
 export async function DELETE(request: Request) {
-  const currentUser = await getUser();
-  if (!currentUser) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
+  const user = await requireUser();
   const { searchParams } = new URL(request.url);
   const id = Number(searchParams.get('id'));
   if (!Number.isInteger(id)) {
     return NextResponse.json({ error: 'Invalid watchlist item.' }, { status: 400 });
   }
-
-  const [item] = await db
-    .update(watchlistItems)
-    .set({
-      isActive: false,
-      updatedAt: new Date()
-    })
-    .where(and(eq(watchlistItems.id, id), eq(watchlistItems.userId, currentUser.id)))
-    .returning();
-
-  if (!item) {
-    return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  }
-
+  const item = await paper.removeWatchlistItem(user.id, id);
   return NextResponse.json({ item });
 }

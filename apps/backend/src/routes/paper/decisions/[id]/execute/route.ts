@@ -1,23 +1,18 @@
 import { NextResponse } from '@/http';
-import { getUser } from '@/auth';
-import { executePaperDecisionForUser } from '@core/paper/execution';
-import { PaperTradeError } from '@core/paper/trading';
+import { requireUser } from '@/guards';
+import * as paper from '@/services/paper';
 
 export async function POST(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const currentUser = await getUser();
-  if (!currentUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const user = await requireUser();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id) || id <= 0 || id > 2_147_483_647) {
     return NextResponse.json({ error: 'Invalid decision.' }, { status: 400 });
   }
-  try {
-    const result = await executePaperDecisionForUser(id, currentUser.id);
-    return NextResponse.json(result);
-  } catch (error) {
-    return NextResponse.json({ error: error instanceof PaperTradeError ? error.message : 'Execution failed.' },
-      { status: error instanceof PaperTradeError ? error.status : 400 });
-  }
+  // The service keeps PaperTradeError's frozen status and maps anything else
+  // to 400 'Execution failed.'; both surface through the global handler.
+  const result = await paper.executeDecision(user.id, id);
+  return NextResponse.json(result);
 }

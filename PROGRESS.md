@@ -5,7 +5,7 @@
 ## 看板
 
 ### 进行中
-- Phase 2 · 批量页面重写：账户三页（general/security/activity）合批 → public jobs → 管理端 7 页
+- Phase 2 · public jobs 列表+详情一批（before 截图已备）→ 管理端 7 页 → Phase 3 收尾
 
 ### 阻塞
 - （无）
@@ -79,4 +79,7 @@
   - 新增：列表 `?q=` URL 状态（post-mount 同步）；详情无效 ID 警示、同步 retrying 提示保留。
   - 截图纪律：before（基线 archive 法）+ after（scratch 库 AAPL/DEMO 仪器）列表+详情 390+1440 入 w1-shots；溢出 0。
   - 验证：tsc 0；13/13 套件绿。
+- **Phase 2 · 账户三页合批**（2026-12-31，监工第 10 轮排期 1）：`features/account/components/` general-settings（/api/user 预填 + 成功 toast 按 state 对象去重）/ security-settings（密码表单 + **注销账户 ConfirmDialog**——无冻结覆盖的破坏性操作按 §5.3 用 Dialog，描述后果；失败 toast+内联）/ activity-log（server 组件；`logs===null` 与空列表区分 → ActivityError 客户端重试）+ activity-error。三页 page.tsx 变薄壳。
+  - 截图纪律：before（基线 archive）+ after 390/1440 ×3 页入 w1-shots；溢出 0。public jobs 两页 before 同批拍好待用。
+  - 验证：tsc 0；13/13 套件绿；浏览器冒烟 6 图溢出 0。
 - **before 截图基线法**（2026-12-31，监工第 6 轮截图纪律）：`git archive 9587c41 | tar -x -C /tmp/opencode/w1-baseline` + 软链 node_modules + 复制 .env → 在 3101 起基线 dev server 补拍 analysis/dashboard before（390/1440）；portfolio before 直接由当前服务器旧页补拍。基线 worktree 已清理。注意：截图中左下 "N" 圆泡为 next dev 指示器，非产品 UI。

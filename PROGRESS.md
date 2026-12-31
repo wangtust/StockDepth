@@ -5,7 +5,7 @@
 ## 看板
 
 ### 进行中
-- Phase 2 · 批量页面重写：下一个 stocks（列表+详情），随后账户页（general/security/activity）、public jobs、管理端 7 页
+- Phase 2 · 批量页面重写：账户三页（general/security/activity）合批 → public jobs → 管理端 7 页
 
 ### 阻塞
 - （无）
@@ -74,4 +74,9 @@
   - 修复：`useToast` 无 provider 时降级 no-op（冻结套件独立挂载组件会崩）；PaperPayload.defaultModel 改必填可空。
   - 截图纪律：portfolio before（基线）+ after（含演示数据：组合/观察/成交种子）390+1440 入 w1-shots；溢出 0。
   - 验证：tsc 0；experience-pages 绿；13/13 全绿；dev server 浏览器冒烟（数据态渲染正确，Incomplete 估值语义保留）。
+- **Phase 2 · stocks 列表+详情合批**（2026-12-31，监工第 9 轮报备合批）：`features/stocks/`（types/hooks + stocks-list/stock-detail/decision-history 三组件）+ stocks-client 薄壳（冻结具名导出）；旧 `components/stock-decision-history.tsx` 删除（功能迁入 features，决策弹窗升级 radix Dialog＝焦点圈禁+ESC，图表改 fill-/stroke- 令牌色，决策表改 DataTable）。
+  - 冻结锚点保留：标题文案 `Stock`/`Stock details`、`Refresh stocks`/`Refresh details` 按钮、`Retry` 链、列表/详情 API 路径与 limit=30、30s 轮询（POLL_INTERVALS.marketDetail）。
+  - 新增：列表 `?q=` URL 状态（post-mount 同步）；详情无效 ID 警示、同步 retrying 提示保留。
+  - 截图纪律：before（基线 archive 法）+ after（scratch 库 AAPL/DEMO 仪器）列表+详情 390+1440 入 w1-shots；溢出 0。
+  - 验证：tsc 0；13/13 套件绿。
 - **before 截图基线法**（2026-12-31，监工第 6 轮截图纪律）：`git archive 9587c41 | tar -x -C /tmp/opencode/w1-baseline` + 软链 node_modules + 复制 .env → 在 3101 起基线 dev server 补拍 analysis/dashboard before（390/1440）；portfolio before 直接由当前服务器旧页补拍。基线 worktree 已清理。注意：截图中左下 "N" 圆泡为 next dev 指示器，非产品 UI。

@@ -5,6 +5,21 @@ import useSWR from 'swr';
 import { jsonFetcher } from '@/lib/http/json-fetcher';
 import type { analysisModelCalls } from '@core/db/schema';
 type Call = typeof analysisModelCalls.$inferSelect;
+
+/** Paper-trader call row shape as returned by the admin details endpoint. */
+type PaperCallRow = {
+  callId: string;
+  provider: string | null;
+  model: string;
+  modelConfigId: number | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  cachedInputTokens: number | null;
+  pricingSnapshot: string | null;
+  estimatedCost: string | null;
+  costComplete: boolean;
+  status: string;
+};
 function addDecimal(left: string | null, right: string | null) {
   if (left == null || right == null) return null;
   const units = (value: string) => {
@@ -32,7 +47,7 @@ export function ModelCostDetails({ jobId, count, version }: { jobId: number; cou
       <thead><tr>{['Agent / Role / Provider / Model configuration', 'Input / Output tokens', 'Cached input tokens', 'Input / Cache / Output prices', 'Estimated cost (CNY)', 'Statistics status'].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead>
       <tbody>{calls.map(call => {
         let prices: { input: string; cache: string; output: string } | null = null;
-        try { prices = call.pricingSnapshot ? JSON.parse(call.pricingSnapshot) : null; } catch {}
+        try { prices = call.pricingSnapshot ? JSON.parse(call.pricingSnapshot) : null; } catch { prices = null; }
         return <tr key={call.callId} className="border-t border-slate-100">
           <td className="p-2">{call.agent}<br />{call.role} · {call.provider || 'Unknown'} · {call.model}{call.modelConfigId ? ` (#${call.modelConfigId})` : ''}{call.isRetry && ' · Retry'}</td>
           <td className="p-2">{call.inputTokens ?? 'Unknown'} / {call.outputTokens ?? 'Unknown'}</td>
@@ -43,6 +58,6 @@ export function ModelCostDetails({ jobId, count, version }: { jobId: number; cou
         </tr>;
       })}</tbody>
     </table>
-    {!!paperCalls.length && <><h3 className="mb-2 mt-5 font-medium">Paper Trader calls (separate totals)</h3><table className="w-full min-w-[750px] text-left text-xs [&_th]:bg-slate-50 [&_th]:font-medium [&_th]:text-slate-500 [&_tbody_tr]:transition-colors [&_tbody_tr]:hover:bg-slate-50/70"><thead><tr>{['Provider / Model', 'Input / Output tokens', 'Cache hit', 'Price snapshot', 'Estimated cost', 'Status'].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>{paperCalls.map((call: any) => <tr key={call.callId} className="border-t border-slate-100"><td className="p-2">{call.provider} · {call.model}{call.modelConfigId ? ` (#${call.modelConfigId})` : ''}</td><td className="p-2">{call.inputTokens ?? 'Unknown'} / {call.outputTokens ?? 'Unknown'}</td><td className="p-2">{call.cachedInputTokens ?? 'Unknown'}</td><td className="p-2">{call.pricingSnapshot ? 'Snapshot saved' : 'Not configured'}</td><td className="p-2">{call.estimatedCost ?? 'Unknown'}</td><td className="p-2">{call.status} · {call.costComplete ? 'Complete' : 'Incomplete'}</td></tr>)}</tbody></table></>}
+    {!!paperCalls.length && <><h3 className="mb-2 mt-5 font-medium">Paper Trader calls (separate totals)</h3><table className="w-full min-w-[750px] text-left text-xs [&_th]:bg-slate-50 [&_th]:font-medium [&_th]:text-slate-500 [&_tbody_tr]:transition-colors [&_tbody_tr]:hover:bg-slate-50/70"><thead><tr>{['Provider / Model', 'Input / Output tokens', 'Cache hit', 'Price snapshot', 'Estimated cost', 'Status'].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>{paperCalls.map((call: PaperCallRow) => <tr key={call.callId} className="border-t border-slate-100"><td className="p-2">{call.provider} · {call.model}{call.modelConfigId ? ` (#${call.modelConfigId})` : ''}</td><td className="p-2">{call.inputTokens ?? 'Unknown'} / {call.outputTokens ?? 'Unknown'}</td><td className="p-2">{call.cachedInputTokens ?? 'Unknown'}</td><td className="p-2">{call.pricingSnapshot ? 'Snapshot saved' : 'Not configured'}</td><td className="p-2">{call.estimatedCost ?? 'Unknown'}</td><td className="p-2">{call.status} · {call.costComplete ? 'Complete' : 'Incomplete'}</td></tr>)}</tbody></table></>}
     </div>}</div>;
 }

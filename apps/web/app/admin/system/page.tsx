@@ -1,5 +1,4 @@
 import { readFile } from 'fs/promises';
-import net from 'net';
 import os from 'os';
 import { redirect } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -89,21 +88,6 @@ async function updateAnalysisConcurrencyAction(formData: FormData) {
 
   await updateAnalysisConcurrencySettings(formData);
   redirect('/admin/system?saved=1');
-}
-
-async function tcpStatus(host: string, port: number) {
-  return new Promise<'healthy' | 'offline'>((resolve) => {
-    const socket = net.createConnection({ host, port, timeout: 1200 });
-    socket.once('connect', () => {
-      socket.destroy();
-      resolve('healthy');
-    });
-    socket.once('timeout', () => {
-      socket.destroy();
-      resolve('offline');
-    });
-    socket.once('error', () => resolve('offline'));
-  });
 }
 
 export default async function AdminSystemPage({ searchParams }: PageProps) {

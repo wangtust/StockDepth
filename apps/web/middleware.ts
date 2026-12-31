@@ -45,7 +45,6 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith(route)
   );
   const isAdminRoute = pathname.startsWith('/admin');
-  const isDashboardRoute = pathname.startsWith('/dashboard');
   const isAuthRoute = pathname === '/sign-in' || pathname === '/sign-up';
 
   if (isProtectedRoute && !sessionCookie) {

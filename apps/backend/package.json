@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx src/server.ts",
     "check": "tsc --noEmit",
-    "test": "TSX_TSCONFIG_PATH=\"$PWD/tsconfig.json\" ../../apps/workers/node_modules/.bin/tsx --test tests/*.test.ts"
+    "test": "TSX_TSCONFIG_PATH=\"$PWD/tsconfig.json\" tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@stockdepth/core": "workspace:*",
@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@types/node": "22.20.5",
+    "tsx": "4.23.15",
     "typescript": "5.9.3"
   }
 }

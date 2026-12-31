@@ -1,5 +1,8 @@
 # PROGRESS — W4 平台质量工人
 
+**状态：全阶段完成（Phase 1–4），待集成。分支 `refactor/w4-platform` 自 w4-completion-report 提交起冻结。**
+完成报告：`docs/refactor/notes/w4-completion-report.md`（第 9 轮收尾交付）。
+
 分支：`refactor/w4-platform`（worktree：`~/.local/share/opencode/worktree/37c500/w4-platform`）
 所有权：`apps/api/**`、`scripts/**`、`docs/**`（契约文档除外）、`deploy/**`、`.github/**`、根目录配置。
 环境：DB `stockdepth_w4`@127.0.0.1:15432（PG 16.6，用户 joe，隧道正常）；端口 web 3104 / backend 8104 / api 8109；`ANALYSIS_WORKER_MOCK=true`。
@@ -7,7 +10,7 @@
 ## 看板
 
 ### 进行中
-（无——W4 全阶段完成，进入待集成状态）
+（无——W4 全阶段完成，分支冻结，待集成；集成期任务见完成报告 §7）
 
 ### 阻塞
 （无）
@@ -131,3 +134,9 @@
 - 调试记录：run1 编排器解析 seed 输出的键名错配（修复）；run2 backend 因 .env 缺 STRIPE_SECRET_KEY 模块加载崩溃（补占位符，见待裁决 #8）；run3/4 管理员登录后重定向 /admin（waitForURL 放宽）；run5 ui-portfolio 断言错把组合名当可见文本（组合名仅在无组合时的创建表单 input；加载态渲染 Total Value/Cash 指标卡——已改断言）；观察列表删除改用 UI 按钮（aria-label="Remove MSFT"，无确认框）。
 - 第 7 轮 DB 纪律审计：e2e/pg16/schema-tables/initialize-database 全部无 LIKE 模式、无 DROP/DELETE（e2e 仅经业务 API 删除观察列表条目）；seed 仅精确库名守卫。
 - 第 8 轮批复：25432 上 w1~w4 为监工分派的 scratch 库（裁决 #7 闭环）；向监工回报 E2E 进度（7/9 步）与 failure.png 性质（真实失败排查，已定位修复）。
+
+### 2026-12-31（监工第 9 轮收尾）
+- E2E 验收认可（设计与纪律全部符合第 6 轮标准）。
+- 收尾交付：`docs/refactor/notes/w4-completion-report.md`（Phase 1–4 全清单 + 最终门禁证据汇总：check:all ✅ / lint 48=基线 / test-python 403+83 / integration 11/11 / E2E run 6+7 双 18/18 / 基线 7 项全过）；ARCHITECTURE 补 F10 单写者不变量一行；本文件冻结声明。
+- 终验复跑（报告提交前）：lint exit 0（48 warnings）、check:all exit 0、test-python 403 passed。
+- **分支 refactor/w4-platform 冻结，W4 待集成**。集成期任务（完成报告 §7）：lint ratchet 下调、backend tsx devDep、全量门禁矩阵、W3 合并后扫描器终验。

@@ -61,8 +61,11 @@ components call same-origin `/api/*` which Next rewrites to the backend
    `/api/run/status` (cheap) and `/api/run` (full, on `report_version`
    change). The engine spawns `analysis_runner.py` per run, streams reports to
    disk, and the worker persists reports/decisions/usage back to the database.
-   Wire shapes are frozen (CONTRACTS §2); the inventory is documented in
-   `docs/refactor/notes/w4-python-audit.md` §2.
+   The engine's `RunnerRegistry` guarantees at most one runner process per job
+   key (durable `runner_exit.json` marker), so run-scoped files (`usage.json`,
+   reports, checkpoints) have a single writer by construction — no file locks
+   (audit finding F10). Wire shapes are frozen (CONTRACTS §2); the inventory
+   is documented in `docs/refactor/notes/w4-python-audit.md` §2.
 5. **Model probe** – the backend spawns `python -m stockdepth.api.model_probe`
    (stdin JSON → `STOCKDEPTH_PROBE_RESULT=` stdout line) for the admin
    "test model" action; 35s caller-side kill, 25s probe timeout.

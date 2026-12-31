@@ -158,7 +158,15 @@ async function main() {
   started = Date.now();
   spawnTracked(process.execPath, [nextBin, 'start', '-H', '127.0.0.1', '-p', String(WEB_PORT)], {
     cwd: path.join(root, 'apps/web'),
-    env: { ...process.env, NODE_ENV: 'production' },
+    env: {
+      ...process.env,
+      NODE_ENV: 'production',
+      // Integration fix (supervisor, gate matrix): pin the rewrite target to the
+      // backend port this orchestrator spawned. Without an explicit value the
+      // next.config.ts rewrite can fall back to the default :8009 when .env
+      // evaluation timing differs from the server-side fetch path.
+      STOCKDEPTH_BACKEND_URL: `http://127.0.0.1:${BACKEND_PORT}`,
+    },
   });
   await waitFor('web /sign-in', () => httpOk(`${BASE_URL}/sign-in`), 90_000);
   record('web-ready', started, { url: BASE_URL });

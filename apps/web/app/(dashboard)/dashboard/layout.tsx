@@ -63,10 +63,10 @@ export default function DashboardLayout({
     (href === '/dashboard/stocks' && pathname.startsWith('/dashboard/stocks/'));
 
   return (
-    <div className="flex min-h-[calc(100dvh-65px)] w-full flex-col bg-slate-50">
+    <div className="flex min-h-[calc(100dvh-65px)] w-full flex-col bg-background">
       {/* Mobile header */}
-      <div className="flex h-12 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:hidden">
-        <span className="text-sm font-semibold tracking-tight text-slate-900">
+      <div className="flex h-12 items-center justify-between border-b border-border bg-card/90 px-4 backdrop-blur lg:hidden">
+        <span className="text-sm font-semibold tracking-tight text-foreground">
           Workspace
         </span>
         <Button
@@ -101,17 +101,17 @@ export default function DashboardLayout({
             isSidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-64'
           )}
         >
-          <div className="flex h-full flex-col border-r border-slate-200 bg-white shadow-xl lg:shadow-none">
+          <div className="flex h-full flex-col border-r border-border bg-card shadow-xl lg:shadow-none">
             {/* Section header (brand lives in the global top bar; keep this row text-only) */}
             <div
               className={cn(
-                'flex h-12 shrink-0 items-center border-b border-slate-100 px-4',
+                'flex h-12 shrink-0 items-center border-b border-border px-4',
                 isSidebarCollapsed ? 'lg:justify-center lg:px-2' : 'justify-between'
               )}
             >
               <span
                 className={cn(
-                  'truncate text-sm font-semibold tracking-tight text-slate-900 transition-opacity',
+                  'truncate text-sm font-semibold tracking-tight text-foreground transition-opacity',
                   isSidebarCollapsed && 'lg:hidden'
                 )}
               >
@@ -127,7 +127,7 @@ export default function DashboardLayout({
                 <div key={group.label} className={groupIndex > 0 ? 'mt-5' : undefined}>
                   <p
                     className={cn(
-                      'px-2.5 pb-1.5 text-xs font-semibold text-slate-500',
+                      'px-2.5 pb-1.5 text-xs font-semibold text-muted-foreground',
                       isSidebarCollapsed && 'lg:hidden'
                     )}
                   >
@@ -149,22 +149,22 @@ export default function DashboardLayout({
                             'group relative flex h-10 items-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-colors',
                             isSidebarCollapsed && 'lg:justify-center lg:px-0',
                             active
-                              ? 'bg-emerald-50/80 text-emerald-950 ring-1 ring-emerald-100'
-                              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950'
+                              ? 'bg-success-soft/80 text-success-soft-foreground ring-1 ring-success/20'
+                              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                           )}
                         >
                           {active && (
                             <span
                               aria-hidden="true"
-                              className="absolute top-1/2 left-0 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-emerald-500"
+                              className="absolute top-1/2 left-0 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-brand"
                             />
                           )}
                           <item.icon
                             className={cn(
                               'size-[18px] shrink-0 transition-colors',
                               active
-                                ? 'text-emerald-600'
-                                : 'text-slate-400 group-hover:text-slate-600'
+                                ? 'text-success'
+                                : 'text-muted-foreground/60 group-hover:text-muted-foreground'
                             )}
                           />
                           <span
@@ -186,7 +186,7 @@ export default function DashboardLayout({
             {/* Credits hint */}
             <div
               className={cn(
-                'shrink-0 border-t border-slate-100 p-2.5',
+                'shrink-0 border-t border-border p-2.5',
                 isSidebarCollapsed && 'lg:hidden'
               )}
             >
@@ -206,11 +206,11 @@ export default function DashboardLayout({
             </div>
 
             {/* Collapse toggle */}
-            <div className="hidden shrink-0 border-t border-slate-100 p-2 lg:block">
+            <div className="hidden shrink-0 border-t border-border p-2 lg:block">
               <Button
                 aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
                 className={cn(
-                  'h-8 w-full rounded-lg text-slate-500 hover:text-slate-900',
+                  'h-8 w-full rounded-lg text-muted-foreground hover:text-foreground',
                   isSidebarCollapsed && 'px-0'
                 )}
                 onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}

@@ -46,7 +46,7 @@ function UserMenu() {
       <>
         <Link
           href="/pricing"
-          className="hidden text-sm font-medium text-slate-600 transition-colors hover:text-slate-950 sm:block"
+          className="hidden text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:block"
         >
           Pricing
         </Link>
@@ -74,7 +74,7 @@ function UserMenu() {
         aria-controls="account-menu-content"
         className="rounded-full outline-none ring-offset-2 ring-offset-background focus-visible:ring-2 focus-visible:ring-emerald-500/60"
       >
-        <Avatar className="size-9 cursor-pointer ring-2 ring-white transition-shadow hover:ring-emerald-200">
+        <Avatar className="size-9 cursor-pointer ring-2 ring-card transition-shadow hover:ring-emerald-200">
           <AvatarImage alt={user.name || ''} />
           <AvatarFallback className="bg-slate-900 text-xs font-semibold text-white">
             {initials || 'U'}
@@ -88,7 +88,7 @@ function UserMenu() {
         className="flex w-60 flex-col gap-0.5"
       >
         <DropdownMenuLabel className="px-2.5 py-2">
-          <p className="truncate text-sm font-semibold text-slate-950">
+          <p className="truncate text-sm font-semibold text-foreground">
             {user.name || 'Account'}
           </p>
           <p className="mt-0.5 truncate text-xs font-normal text-muted-foreground">
@@ -119,7 +119,7 @@ function UserMenu() {
         <DropdownMenuSeparator className="my-1" />
         <form action={handleSignOut} className="w-full">
           <button type="submit" className="flex w-full">
-            <DropdownMenuItem className="w-full flex-1 cursor-pointer rounded-md text-slate-600">
+            <DropdownMenuItem className="w-full flex-1 cursor-pointer rounded-md text-muted-foreground">
               <LogOut className="mr-2 h-4 w-4" />
               <span>Sign out</span>
             </DropdownMenuItem>
@@ -132,7 +132,7 @@ function UserMenu() {
 
 function Header() {
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-border bg-card/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-[2560px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link
           href="/"
@@ -145,7 +145,7 @@ function Header() {
           <Suspense fallback={<div className="h-9" />}>
             <Link
               href="/public/jobs"
-              className="hidden rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950 md:block"
+              className="hidden rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:block"
             >
               Public analyses
             </Link>

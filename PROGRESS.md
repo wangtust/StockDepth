@@ -5,7 +5,7 @@
 ## 看板
 
 ### 进行中
-- Phase 2 · public jobs 列表+详情一批（before 截图已备）→ 管理端 7 页 → Phase 3 收尾
+- Phase 3 · 管理端 7 页批量（展示层重组，backendJson 次序不变）→ 响应式/a11y/dark/lint 终检 → 完成报告
 
 ### 阻塞
 - （无）
@@ -82,4 +82,9 @@
 - **Phase 2 · 账户三页合批**（2026-12-31，监工第 10 轮排期 1）：`features/account/components/` general-settings（/api/user 预填 + 成功 toast 按 state 对象去重）/ security-settings（密码表单 + **注销账户 ConfirmDialog**——无冻结覆盖的破坏性操作按 §5.3 用 Dialog，描述后果；失败 toast+内联）/ activity-log（server 组件；`logs===null` 与空列表区分 → ActivityError 客户端重试）+ activity-error。三页 page.tsx 变薄壳。
   - 截图纪律：before（基线 archive）+ after 390/1440 ×3 页入 w1-shots；溢出 0。public jobs 两页 before 同批拍好待用。
   - 验证：tsc 0；13/13 套件绿；浏览器冒烟 6 图溢出 0。
+- **Phase 2 · public jobs 列表+详情**（2026-12-31，监工第 10 轮排期 2）：`features/public/`（types + public-jobs-list + public-job-detail）+ 两页薄壳。
+  - 语义保持：匿名可访问、no-store（backendJson 既有）、详情页 robots noindex、cursor 冻结校验（sharedCursorPattern + 日期规范化）、GET 过滤表单可分享。
+  - 改进：列表失败与空列表区分（RetryError）+ Clear 过滤 + 徽章化 meta；详情区分 404（notFound）与后端故障（retry），新增 Contents 锚点导航（长报告）+ scroll-mt；`components/retry-error.tsx` 泛化（activity-error 并入并删除）。
+  - 截图纪律：before 基线已拍（含已发布演示 job publicId）+ after 390/1440 ×2 页；溢出 0。
+  - 验证：tsc 0；13/13 套件绿（runner_exit=0，0 FAIL）。
 - **before 截图基线法**（2026-12-31，监工第 6 轮截图纪律）：`git archive 9587c41 | tar -x -C /tmp/opencode/w1-baseline` + 软链 node_modules + 复制 .env → 在 3101 起基线 dev server 补拍 analysis/dashboard before（390/1440）；portfolio before 直接由当前服务器旧页补拍。基线 worktree 已清理。注意：截图中左下 "N" 圆泡为 next dev 指示器，非产品 UI。

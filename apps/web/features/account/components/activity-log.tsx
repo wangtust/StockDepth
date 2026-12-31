@@ -14,7 +14,7 @@ import {
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ActivityType } from "@core/db/schema";
-import { ActivityError } from "./activity-error";
+import { RetryError } from "@/components/retry-error";
 
 export type ActivityLogItem = {
   id: number;
@@ -68,7 +68,7 @@ function getRelativeTime(date: Date) {
  */
 export function ActivityLog({ logs }: { logs: ActivityLogItem[] | null }) {
   if (logs === null) {
-    return <ActivityError />;
+    return <RetryError message="Activity feed unavailable." />;
   }
   return (
     <Card>

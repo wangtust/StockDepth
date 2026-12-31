@@ -54,7 +54,7 @@ export default async function AdminModelsPage({ searchParams }: PageProps) {
               <span className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <span>
                   <span className="font-semibold">{config.name}</span>
-                  <span className="mt-1 block text-sm text-slate-500">
+                  <span className="mt-1 block text-sm text-muted-foreground">
                     {config.provider} · {config.modelName} · {config.quickEnabled && 'Quick'}{config.quickEnabled && config.deepEnabled && ' / '}{config.deepEnabled && 'Deep'}
                   </span>
                 </span>
@@ -121,7 +121,7 @@ function ModelConfigForm({
             ))}
           </Select>
         </label>
-        <p className="text-xs text-slate-500">For OpenAI-compatible endpoints, select openai-compatible and enter the provider name in Name.</p>
+        <p className="text-xs text-muted-foreground">For OpenAI-compatible endpoints, select openai-compatible and enter the provider name in Name.</p>
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm"><label className="flex items-center gap-2"><input type="checkbox" name="quickEnabled" defaultChecked={config?.quickEnabled ?? true} className="size-4 rounded border-slate-300 accent-emerald-600" />Available for Quick</label><label className="flex items-center gap-2"><input type="checkbox" name="deepEnabled" defaultChecked={config?.deepEnabled ?? true} className="size-4 rounded border-slate-300 accent-emerald-600" />Available for Deep</label></div>
         <Field
           label="Base URL"
@@ -141,12 +141,12 @@ function ModelConfigForm({
           required={requireApiKey}
         />
         <Field label="Model name (API identifier)" name="modelName" defaultValue={config?.modelName} placeholder="For example, hy3 or glm-5.3" required />
-        <label className="block space-y-2 text-sm lg:col-span-2"><span>Advanced model options (optional)</span><textarea name="modelOptions" defaultValue={JSON.stringify(Object.fromEntries(Object.entries(config?.modelOptions ?? {}).filter(([key]) => !['requests_per_minute', 'request_concurrency'].includes(key))), null, 2)} className="min-h-24 w-full rounded-lg border border-input bg-card p-3 font-mono text-xs shadow-xs transition-[color,box-shadow,border-color] outline-none hover:border-slate-300 focus-visible:border-emerald-500 focus-visible:ring-[3px] focus-visible:ring-emerald-500/25" placeholder={'For example, {"reasoning_effort":"high","max_tokens":4096}'} /><span className="block text-xs text-slate-500">Supported options: temperature, top_p, max_tokens, timeout, max_retries, reasoning_effort, thinking_level, effort, and seed. The system manages request frequency and concurrency automatically.</span></label>
+        <label className="block space-y-2 text-sm lg:col-span-2"><span>Advanced model options (optional)</span><textarea name="modelOptions" defaultValue={JSON.stringify(Object.fromEntries(Object.entries(config?.modelOptions ?? {}).filter(([key]) => !['requests_per_minute', 'request_concurrency'].includes(key))), null, 2)} className="min-h-24 w-full rounded-lg border border-input bg-card p-3 font-mono text-xs shadow-xs transition-[color,box-shadow,border-color] outline-none hover:border-border/70 focus-visible:border-emerald-500 focus-visible:ring-[3px] focus-visible:ring-emerald-500/25" placeholder={'For example, {"reasoning_effort":"high","max_tokens":4096}'} /><span className="block text-xs text-muted-foreground">Supported options: temperature, top_p, max_tokens, timeout, max_retries, reasoning_effort, thinking_level, effort, and seed. The system manages request frequency and concurrency automatically.</span></label>
       </div>
 
-      <fieldset className="rounded-xl border border-slate-200 p-4">
+      <fieldset className="rounded-xl border border-border p-4">
         <legend className="px-2 text-sm font-medium">Model pricing (CNY per million tokens)</legend>
-        <p className="mb-3 text-xs text-slate-500">Fill in all prices or leave them all blank. Use 0 for free usage. Price changes do not affect previously recorded calls.</p>
+        <p className="mb-3 text-xs text-muted-foreground">Fill in all prices or leave them all blank. Use 0 for free usage. Price changes do not affect previously recorded calls.</p>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Input" name="inputPrice" type="number" defaultValue={config?.inputPrice ?? ''} />
           <Field label="Cache hit" name="cachePrice" type="number" defaultValue={config?.cachePrice ?? ''} />
@@ -155,11 +155,11 @@ function ModelConfigForm({
       </fieldset>
 
       {config?.updatedAtLabel && (
-        <p className="text-xs text-slate-500 tabular">Last updated {config.updatedAtLabel}</p>
+        <p className="text-xs text-muted-foreground tabular">Last updated {config.updatedAtLabel}</p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-4 text-sm text-slate-600">
+        <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
           <label className="inline-flex items-center gap-2">
             <input
               type="checkbox"
@@ -203,7 +203,7 @@ function Field({
 }) {
   return (
     <label className="block text-sm">
-      <span className="font-medium text-slate-700">{label}</span>
+      <span className="font-medium text-foreground">{label}</span>
       <Input
         name={name}
         type={type}

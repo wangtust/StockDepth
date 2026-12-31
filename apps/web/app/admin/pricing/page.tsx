@@ -56,17 +56,17 @@ export default async function AdminPricingPage({ searchParams }: PageProps) {
                 return (
                   <div
                     key={item.depth}
-                    className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 transition-colors hover:border-slate-300 hover:bg-white"
+                    className="rounded-xl border border-border bg-muted/40 p-4 transition-colors hover:border-border/70 hover:bg-card"
                   >
-                    <div className="text-base font-semibold tracking-tight text-slate-950">
+                    <div className="text-base font-semibold tracking-tight text-foreground">
                       {row?.label}
                     </div>
-                    <p className="mt-1 min-h-10 text-sm text-slate-500">
+                    <p className="mt-1 min-h-10 text-sm text-muted-foreground">
                       {item.description}
                     </p>
                     <label
                       htmlFor={item.key}
-                      className="mt-4 block text-xs font-medium uppercase tracking-wide text-slate-500"
+                      className="mt-4 block text-xs font-medium uppercase tracking-wide text-muted-foreground"
                     >
                       Credits charged
                     </label>
@@ -81,7 +81,7 @@ export default async function AdminPricingPage({ searchParams }: PageProps) {
                       className="mt-2 h-10"
                       required
                     />
-                    <div className="mt-2 text-xs text-slate-400 tabular">
+                    <div className="mt-2 text-xs text-muted-foreground tabular">
                       Updated {formatAdminDateTime(row?.updatedAt)}
                     </div>
                   </div>

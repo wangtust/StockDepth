@@ -5,7 +5,7 @@
 ## 看板
 
 ### 进行中
-- Phase 3 · 管理端 7 页批量（展示层重组，backendJson 次序不变）→ 响应式/a11y/dark/lint 终检 → 完成报告
+- Phase 3 收尾 · 响应式/a11y/dark 终检 + web 包 lint 清零 + 全量门禁终验 + 完成报告
 
 ### 阻塞
 - （无）
@@ -88,3 +88,10 @@
   - 截图纪律：before 基线已拍（含已发布演示 job publicId）+ after 390/1440 ×2 页；溢出 0。
   - 验证：tsc 0；13/13 套件绿（runner_exit=0，0 FAIL）。
 - **before 截图基线法**（2026-12-31，监工第 6 轮截图纪律）：`git archive 9587c41 | tar -x -C /tmp/opencode/w1-baseline` + 软链 node_modules + 复制 .env → 在 3101 起基线 dev server 补拍 analysis/dashboard before（390/1440）；portfolio before 直接由当前服务器旧页补拍。基线 worktree 已清理。注意：截图中左下 "N" 圆泡为 next dev 指示器，非产品 UI。
+- **Phase 3 · 管理端 7 页批量**（2026-12-31，监工第 10 轮排期 3）：展示层重组、数据层不改道（backendJson 路径/次序/次数逐页保持＝SSR fixture 消费精确）：
+  - overview：6 指标改 StatCardGrid（Accounts 用 `accountCount ?? userCount` 兼容，监工批复 3）；Recent Failures/Audit Log 令牌化；role=alert 计数不变（fixture 1 失败=1 alert）。
+  - jobs/users/accounts/system：表格改 DataTable（排序列 + aria-sort + 局滚 + sr-only caption + 空态插槽）；system 资源卡/队列快照改 StatCard；Running Jobs 改 DataTable。
+  - jobs/[id]/models/pricing/detail：类名令牌化（结构/表单字段名/诊断文本不变）。
+  - 冻结文本锚点全保留：User/Account Directory、Service Health、Save Pricing、Deleted by user、Incomplete statistics、Retry、View Report、Test and add model、real test call、Quick / Deep；admin .tsx 无 CJK。
+  - 截图纪律：before（基线）+ after 390/1440 ×8 路径（含 jobs detail）；溢出全 0。
+  - 验证：tsc 0；admin-stage3 绿；coordinator-admin-extra 绿；13/13 全绿（runner=0，0 FAIL）。

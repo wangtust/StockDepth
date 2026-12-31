@@ -88,13 +88,13 @@ export default async function AdminJobDetailPage({ params, searchParams }: PageP
             </Link>
           </Button>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
               Trading Analysis Report: {job.ticker}
             </h1>
             <StatusBadge status={job.status} />
-            {job.hiddenAt && <span className="text-sm text-slate-500">Deleted by user (hidden from user lists only)</span>}
+            {job.hiddenAt && <span className="text-sm text-muted-foreground">Deleted by user (hidden from user lists only)</span>}
           </div>
-          <p className="mt-1 text-sm text-slate-600 tabular">
+          <p className="mt-1 text-sm text-muted-foreground tabular">
             Job #{job.id} · {job.tradeDate} · {reports.length} sections · <AnalysisTimer job={job} />
           </p>
         </div>

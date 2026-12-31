@@ -5,6 +5,7 @@ import path from 'node:path';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { encryptModelKey } from '@core/security/model-key';
 
 // ---------------------------------------------------------------------------
 // Integration harness: boots the real backend against a disposable database on
@@ -168,7 +169,41 @@ export async function seedInstrument(sql: ReturnType<typeof postgres>, options: 
   return row.id as number;
 }
 
+export interface SeedModelConfigOptions {
+  name?: string;
+  modelName?: string;
+}
+
+/**
+ * Seed an active quick+deep model config with an executable version, using the
+ * same shape the admin save path produces. The version's api key is encrypted
+ * with the harness keyring (set on process.env by startTestBackend and shared
+ * with the backend subprocess), satisfying the `sdkey:%` check constraint and
+ * letting the create flow's ensureModelVersion decrypt it — no network.
+ */
+export async function seedModelConfig(sql: ReturnType<typeof postgres>, options: SeedModelConfigOptions = {}): Promise<number> {
+  const name = options.name ?? 'Synthetic Test Model';
+  const modelName = options.modelName ?? 'synthetic-model';
+  const encryptedApiKey = encryptModelKey('synthetic-fixture-key');
+  const [config] = await sql`
+    insert into llm_model_configs (name, is_active, quick_enabled, deep_enabled, is_default)
+    values (${name}, true, true, true, false) returning id`;
+  const [version] = await sql`
+    insert into llm_model_config_versions (config_id, version, provider, base_url, model_name, encrypted_api_key)
+    values (${config.id}, 1, 'mock', 'http://127.0.0.1:1', ${modelName}, ${encryptedApiKey}) returning id`;
+  await sql`update llm_model_configs set current_version_id = ${version.id} where id = ${config.id}`;
+  return config.id as number;
+}
+
 export async function startTestBackend(): Promise<TestBackend> {
+  // Shared model-key ring: set on this process (seedModelConfig encrypts with
+  // it via encryptModelKey) and passed to the backend subprocess (the create
+  // flow's ensureModelVersion decrypts with it). Synthetic; no network.
+  const keyId = 'it';
+  const keyring = JSON.stringify({ [keyId]: randomBytes(32).toString('base64url') });
+  process.env.STOCKDEPTH_MODEL_KEY_ID = keyId;
+  process.env.STOCKDEPTH_MODEL_KEYRING = keyring;
+
   const adminClient = await connectWithRetry(CI_ADMIN_URL);
   const dbName = `stockdepth_w2_it_${randomBytes(6).toString('hex')}`;
   await adminClient.unsafe(`create database "${dbName}"`);
@@ -206,7 +241,6 @@ export async function startTestBackend(): Promise<TestBackend> {
     const port = await freePort();
     baseUrl = `http://127.0.0.1:${port}`;
     const tsxBin = path.join(root, 'apps/workers/node_modules/.bin/tsx');
-    const keyring = JSON.stringify({ it: randomBytes(32).toString('base64url') });
 
     backend = spawn(tsxBin, [path.join(backendRoot, 'src/server.ts')], {
       cwd: backendRoot,
@@ -222,7 +256,7 @@ export async function startTestBackend(): Promise<TestBackend> {
         ANALYSIS_WORKER_MOCK: 'true',
         STOCKDEPTH_LOG_LEVEL: 'error',
         STOCKDEPTH_API_URL: 'http://127.0.0.1:1',
-        STOCKDEPTH_MODEL_KEY_ID: 'it',
+        STOCKDEPTH_MODEL_KEY_ID: keyId,
         STOCKDEPTH_MODEL_KEYRING: keyring,
         STOCKDEPTH_MAX_BODY_BYTES: '1048576'
       },

@@ -5,6 +5,7 @@
 
 ## 监工指导落实记录
 
+- **第 10 轮（2026-12-31）**：集成预演通报——四分支 dry-run 合并代码零冲突，唯一冲突面为各分支根 PROGRESS.md（add/add，监工集成时归档至 docs/refactor/notes/wN-final-progress.md 机械解决）；W2 合并面验证畅通。paper 域验收通过（监工独立复跑 55/55 ✓，含 paper.test.ts + analysis-create.test.ts——后者即第 8 轮要求的扣积分 happy path model-fixture 覆盖，**提前完成获认可**）；P-09 closed 收悉；e647033 边界干净。**admin 域（最后最重）执行策略**：(1) 分子批——先只读数据端点（admin-data.ts 拆 services），再写操作端点（admin.ts + admin-actions.ts 按 model-configs/users/jobs/pricing/system 分组拆 services/admin-*），每子批 wire compare CLEAN + 域测试绿即提交；(2) 必修 dbErrorCode 日志修复（pgErrorCode）+ 角色守卫统一 guards（role 变更保持 super 级）；(3) admin 测试沿用 serviceStatuses 等机器派生字段的占位符归一化；(4) admin 后 Phase 3：additive 字段 + OpenAPI + docs/api.md + lint 10 条清零 + 最终门禁全量复跑 → 完成报告 → 宣布待集成+冻结。
 - **第 8 轮（2026-12-31）**：market 验收通过（监工独立复跑 44/44 ✓，1e17dae 收悉）。paper 域要求：(1) characterization 先行——已建 paper.test.ts 并 **stash 验证对原始路由同样 11/11**（确证测试刻画原始行为而非重构结果）；(2) P-09 保守修复在 paper 域落地——**已落地并关闭**（已知业务错误 400+原文案、未知→500 泛化不泄漏、禁用用户竞态维持 400 `Unauthorized`）。admin 域为最后最重（admin-actions 510 行拆分 + dbErrorCode 日志修复），监工建议其前先做 Phase 3 model-fixture 种子测试（analysis 扣积分 happy path）避免收尾堆积——已采纳，admin 前先做 model-fixture 测试。
 - **第 7 轮（2026-12-31）**：analysis/jobs 验收通过（监工独立复跑集成 38/38 ✓，事务边界与既有行为对照获认可）。裁决：(1) create-success 扣积分覆盖缺口→**批准 Phase 3 补 model-fixture 种子测试**（合成模型配置+mock 价格，不外呼）；(2) market 域继续按序，验收标准不变（wire CLEAN+域测试+security 全绿）；(3) Phase 3 清单明确：paper/admin 收尾 + model-fixture 测试 + lint 10 条清零 + OpenAPI + docs/api.md + additive 字段（已并入「待办」）。
 - **第 2 轮（2026-12-31）**：
@@ -25,7 +26,8 @@
 ## 看板
 
 ### 进行中
-- Phase 2 域迁移：**admin 域**（最后一个，最重：admin-actions 510 行拆分 + dbErrorCode 日志修复）。auth、account、analysis/jobs、market、paper 已完成（见下）。
+- Phase 2 域迁移：**admin 域**（最后一个，最重）。按监工第 10 轮策略**分子批**：① 只读数据端点（admin-data.ts 359 行拆 services）→ ② 写操作端点（admin.ts + admin-actions.ts 510 行按 model-configs/users/jobs/pricing/system 分组拆 services/admin-*）；每子批 wire compare CLEAN + 域测试绿即提交。必修：dbErrorCode 日志修复（pgErrorCode）、角色守卫统一 guards（role 变更保持 super）。auth/account/analysis/market/paper 已完成。
+- Phase 3 model-fixture 种子测试（analysis 扣积分 happy path）**已提前完成**（监工第 10 轮认可）。
 
 ### 域迁移进度（wire diff 对照 `tests/integration/__baseline__/pre-migration.json`）
 - ✅ **auth**：业务入 `services/authentication.ts`，wire diff **CLEAN**，auth 11/11。
@@ -50,17 +52,24 @@
   - `scripts/ci/test-security.cjs` 全绿（5/5 套件，node22+.env 移开模式）。
 - 2026-12-31 环境：CI 工具链 `~/.cache/stockdepth-ci-tools/{node22,py311}`（v22.24.0 / 3.11.18）；共享 CI PG 25432 连通验证。
 
-### 待办（Phase 3，监工第 7 轮明确清单）
-1. paper + admin 域迁移收尾（Phase 2 剩余两域）。
-2. **model-fixture 种子测试**（已批准）：analysis create-success 带模型配置扣积分 happy path（核心账务）；合成模型配置+mock 价格，不外呼。
-3. backend 包 10 条 lint 警告清零（ratchet 防新增）。
+### 待办（Phase 3，监工第 7/10 轮明确清单）
+1. ~~model-fixture 种子测试~~ ✅ **已完成**（analysis-create.test.ts 4/4：扣积分 happy path 100→99→98、402 不扣、400 模型不可用；harness 共享 keyring 加密合成 key）。
+2. admin 域迁移（分子批，见「进行中」）。
+3. additive 字段：`/api/admin/overview` + 可选 `accountCount`；`/api/market/instruments` 列表项 + 可选报价摘要（latestQuote / ?include=quote，注意列表性能）。
 4. OpenAPI 3.1 spec（覆盖全部端点）+ `docs/api.md`（放 notes 或经监工转 W4 归档）。
-5. additive 字段：`/api/admin/overview` + 可选 `accountCount`；`/api/market/instruments` 列表项 + 可选报价摘要（latestQuote / ?include=quote，注意列表性能）。
+5. backend 包 10 条 lint 警告清零（ratchet 防新增）。
+6. 最终门禁扫描（tsc/单测/集成/security/test-integration 全量复跑）→ 完成报告 → 宣布待集成+冻结。
 
 ### 待监工裁决
 1. ~~**23505 重复邮箱 409 修复**~~ **已裁决批准（第 6 轮）**：契约 §1.1 本就规定 409 冲突语义，500 是 drizzle `.cause` 包装导致的死分支 bug；修复属契约合规而非 wire 破坏。`pgErrorCode()` 已落地（updateProfile + 全局 handler）。`admin-actions.ts` dbErrorCode 日志修复留待 admin 域（已批准）。serviceStatuses 快照归一化已批准——范围严格限于机器派生非确定字段（ps 扫描/TCP 探活），不扩大到业务字段。
 
 ## 日志
+
+### 2026-12-31（第 9 段）
+- **任务**：Phase 3 model-fixture 种子测试（监工第 8 轮建议、第 10 轮认可）——analysis create-success 扣积分 happy path。
+- **产出**：harness 增 `seedModelConfig`（合成 active quick+deep 模型配置+可执行版本）；`startTestBackend` 生成共享 keyring 并设于 process.env（seedModelConfig 用 encryptModelKey 加密合成 key，满足 `encrypted_api_key LIKE 'sdkey:%'` 约束）+ 传入后端子进程（create 流程 ensureModelVersion 解密）；新增 `analysis-create.test.ts`（4 用例）。
+- **覆盖**：建任务 201+扣积分（100→99）+列表可见+credits 同步；二次建任务再扣（99→98，固定同一模型版本）；积分不足 402 且不扣（poor 用户 0 积分）；模型不可用 400。全程合成 key、无外呼。
+- **验证**：`tsc --noEmit` 绿；analysis-create 4/4；集成全量 **59/59**（core6+auth11+account8+analysis13+market6+paper11+analysis-create4）；wire diff **CLEAN（48）**；单测 28/28；`test-security.cjs` 5/5。
 
 ### 2026-12-31（第 8 段）
 - **任务**：Phase 2 paper 域迁移（第 5 个域）+ P-09 保守修复落地。

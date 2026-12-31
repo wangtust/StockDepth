@@ -7,11 +7,40 @@
 ## 看板
 
 ### 进行中
-- [2026-12-31] F11（监工第 4 轮已批准）：server.py 默认 bind 0.0.0.0→127.0.0.1 + 默认值单测 + runbook/ARCHITECTURE 记录
-- [2026-12-31] Phase 4b：E2E 冒烟（stockdepth_w4，8104/3104，登录→建任务→看报告→组合交易；mock 引擎不外呼）
+（无——W4 全阶段完成，进入待集成状态）
 
 ### 阻塞
 （无）
+
+### 已完成（Phase 4b + Phase 4 完成报告，第 8 轮后）
+- [2026-12-31] **Phase 4b E2E 冒烟——通过**：单命令 `node scripts/ci/e2e-smoke.cjs`（三件套：编排器 + 精确库名守卫 seed + playwright 10 步浏览器流程）。run 6（--reuse-build）与 run 7（默认命令含全新构建）**18/18 步全绿**：init（32 表扫描校验）→ seed → backend:8104 → web:3104 → mock worker → 管理员登录 → 建分析任务 → mock 完成（~1s）→ 任务列表/详情报告可见 → 组合创建/加载态 → 手动交易持仓可见 → 观察列表 API 增 + **UI 按钮删**。无外呼（mock 引擎/无 SMTP/无真实模型）。证据：`docs/refactor/notes/w4-e2e-smoke.md` + `w4-shots/` 7 张截图。DB 纪律审计过（无 LIKE/无 DROP；仅精确库名守卫）。
+- [2026-12-31] **README/runbook 收编 E2E 单命令**（README Development checks、runbook §6.3）。
+
+## Phase 4 完成报告（W4 全阶段收尾）
+
+**交付清单（Phase 4）**
+1. `ARCHITECTURE.md` 重写：服务图、5 条请求路径、鉴权模型、32 表分域概览、端口/环境矩阵（含并行开发分配）、部署、门禁表、故障排查（提交 5a46b8f）。
+2. `docs/adr/`：ADR-001 lint ratchet / 002 用户态 CI PG16 / 003 CI 运行时门禁与本地复现（裁决#2 收编）/ 004 Python 引擎保守加固政策 / 005 布局健壮 schema 清单 + 索引。
+3. `docs/runbook.md`：部署（前置/托管栈/开发/systemd/Docker/首次清单）、备份（镜像/keyring/文件）、回滚（代码/单服务/DB 恢复）、隧道运维（15432+BLOCKED-db 规约）、CI 设施运维（sd311/node22/wrapper/pg16-local 自愈）、E2E 单命令、事故速查、巡检节奏。
+4. E2E 冒烟（上述 Phase 4b）。
+
+**W4 门禁总览（本 worktree 终态）**
+- `pnpm check:all`（web/workers/backend tsc）：✅ exit 0
+- `pnpm lint`（ratchet --max-warnings 48）：✅ 48 warnings exit 0（监工已复跑验证）
+- `scripts/ci/test-python.py`：✅ 403 passed + 83 subtests（sd311，离线）
+- 既有 CI 基线：frontend 13/13、security 5/5、integration 11/11（本机 PG16 设施）、build-web ✅、test-all ✅（w4-baseline.md）
+- E2E 冒烟：✅ 18/18（run 6/7 两次独立全绿）
+
+**W4 全部四个阶段（1 审计基座 / 2 工程规范 / 3 Python 加固 / 4 文档+E2E）完成 → 待集成。**
+
+**集成期预登记任务（监工第 7 轮预告 + 本工人自记）**
+1. 合并后复跑全仓 lint，把根 package.json `--max-warnings` 下调至实际值（当前基线 48；各包工人消化后应更低）。
+2. 给 apps/backend 加 tsx devDependency（根 lockfile；第 2 轮承诺，W2 现借 workers 的 tsx）。
+3. 跑全量门禁矩阵：check:all + lint + test-python + frontend/security/build + integration（本机 PG16 设施 `scripts/ci/pg16-local.sh start`）+ E2E 复跑。
+4. 复跑 `scripts/ci/test-integration.cjs` 与 `test-all.py` 确认 W3 schema 拆分合并后扫描器/套件仍绿（扫描器已双布局验证过，合并后需终验）。
+
+### 待监工裁决
+1. ~~CI PG 设施~~ **已裁决并落地**（conda 本机 PG16，见 w4-ci-pg.md；脚本 scripts/ci/pg16-local.sh 含自愈断言，监工复跑 healthy ✓）。
 
 ### 已完成（监工第 5 轮指导后）
 - [2026-12-31] **pg16-local.sh 自愈断言（第 5 轮待办 #1，优先项）**：start/status 均验证 `stockdepth_ci` 角色 + `stockdepth_ci_admin` 库 + 约定密码，缺失自动重建（库：CREATE DATABASE OWNER；密码：trust socket 重置；角色：单用户模式重建——纵深防御，实测 PostgreSQL 拒绝 DROP/REASSIGN 引导角色故误操作不可达）。实测：删库→自动重建 ✓、密码漂移→自动重置 ✓、自愈后 test-integration **11/11（29s）** ✓。w4-ci-pg.md §3/§5/§6 更新（含 LIKE 通配符清理禁令）。
@@ -57,7 +86,8 @@
 4. ~~lint 基线消化~~ **已裁决**：apps/web 2 条 prefer-const 转 W1；其余 46 条按包消化（Phase 3 目标清零）；**集成时 W4 复跑 lint 并把 --max-warnings 下调至实际值**（待办，集成阶段）。
 5. **Python 加固裁决#5 已批复**：F2 批准黑名单式收窄（拒绝 .py/__pycache__/隐藏文件，白名单暂不做）；F8 批准 Dockerfile 对齐 3.11；Phase 3 顺序批准。F2/F8 实施中。
 6. **（新，低优先）schema-tables fixture 单测是否挂 CI**：目前独立运行（`node scripts/tests/schema-tables.test.cjs`），未挂任何 workflow；间接保障＝integration job 的 database-v2/integrity 套件已改用扫描器（坏扫描器会使其失败）。是否纳入 test-security 套件列表或 phase1 workflow 请指示。
-7. **（第 5 轮新观察，请核实）本机 CI 实例（25432）上存在 stockdepth_w1..w4 四个已迁移库**（各 32 表+1 admin，疑似各工人 .env 初始化产物；正常应在远端隧道集群）。可能是事故窗口（隧道中断）应急指向所致。W4 未触碰；请核实归属与去留（清理时逐个点名 drop，勿用 LIKE 前缀通配）。详见 w4-ci-pg.md §6。
+7. ~~本机 CI 实例 stockdepth_w1..w4 归属~~ **已裁决（第 8 轮批复）**：监工创建并分派给各工人的 scratch 库（已迁移 0048+管理员），批准存在与使用；W4 自愈脚本边界（只碰 stockdepth_ci 角色+stockdepth_ci_admin 库）维持，不触碰 w1~w4。W4 继续按 .env 使用隧道库 stockdepth_w4。
+8. **（新，环境备忘）工人 .env 缺 STRIPE_SECRET_KEY/STRIPE_WEBHOOK_SECRET**：backend 模块加载即 `new Stripe(...)`，缺 key 直接崩溃（E2E run2 实测）。W4 已在自己的 .env 追加占位值（sk_test_placeholder/whsec_placeholder，与 .env.example/CI 构建同款，非真实密钥，.env 不入库）。**其他工人 worktree 若起 backend 遇同样崩溃，照此处理**；建议监工在 .env 模板/phase0 脚本补齐。
 
 ## 日志
 
@@ -94,3 +124,10 @@
 - 注：第 3/4 轮消息原文未送达本会话，第 5 轮已完整转述三项待办要求，按转述执行。
 - **pg16-local.sh 自愈**（待办 #1）：重写脚本，start/status 统一走 ensure_facility（角色/库/密码三断言+自动重建，修复只碰 stockdepth_ci 角色与 stockdepth_ci_admin 库）。实测三路径（删库重建/密码重置/角色分支纵深防御）+ 自愈后集成 11/11。发现并记录：PostgreSQL 保护引导角色不被 DROP/REASSIGN（角色缺失误操作不可达）；本机实例存在 stockdepth_w1..w4 迁移库（非 W4 所为，未触碰，已上报待裁决 #7）。
 - 下一步：F11（待办 #2，已批准）→ Phase 4b E2E（待办 #3）。
+
+### 2026-12-31（监工第 6–8 轮）
+- **F11 完成**（f6c1f4e）：resolve_bind_host 默认 127.0.0.1（空值亦回退，防 INADDR_ANY 误绑），Dockerfile 显式 0.0.0.0 不受影响；4 条默认值单测，suite 403 过；ARCHITECTURE 端口矩阵/runbook §1/审计 F11 同步。
+- **Phase 4b E2E 开工**：三件套 `scripts/ci/e2e-smoke.cjs`（单命令编排）+ `e2e-seed.ts`（admin 积分补足+mock 模型配置，精确库名守卫 /^stockdepth_w\d+$/，无 LIKE/无 DROP）+ `e2e-playwright.cjs`（登录→建任务→mock 完成→列表/详情报告→组合→手动交易→观察列表增删；变更走同源 /api/*（冻结契约），UI 负责登录与全部校验面）。
+- 调试记录：run1 编排器解析 seed 输出的键名错配（修复）；run2 backend 因 .env 缺 STRIPE_SECRET_KEY 模块加载崩溃（补占位符，见待裁决 #8）；run3/4 管理员登录后重定向 /admin（waitForURL 放宽）；run5 ui-portfolio 断言错把组合名当可见文本（组合名仅在无组合时的创建表单 input；加载态渲染 Total Value/Cash 指标卡——已改断言）；观察列表删除改用 UI 按钮（aria-label="Remove MSFT"，无确认框）。
+- 第 7 轮 DB 纪律审计：e2e/pg16/schema-tables/initialize-database 全部无 LIKE 模式、无 DROP/DELETE（e2e 仅经业务 API 删除观察列表条目）；seed 仅精确库名守卫。
+- 第 8 轮批复：25432 上 w1~w4 为监工分派的 scratch 库（裁决 #7 闭环）；向监工回报 E2E 进度（7/9 步）与 failure.png 性质（真实失败排查，已定位修复）。

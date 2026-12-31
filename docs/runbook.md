@@ -191,11 +191,17 @@ scripts/ci/pg16-local.sh status|stop|restart|url
 - 数据目录 `~/.cache/stockdepth-ci-tools/pgdata`；机器重启后需重新 start。
 - 仅供 CI 集成测试；应用库严禁指向它。
 
-### 6.3 E2E 冒烟（Phase 4 交付，见 PROGRESS）
+### 6.3 E2E 冒烟（单命令）
 
-对 `stockdepth_w4`（或对应工人库）起 backend+web，seed 最小数据，playwright
-跑关键路径（登录→建分析任务→报告可见→组合→手动交易→观察列表）。命令与
-结果记录在 PROGRESS.md 与 `docs/refactor/notes/`。
+```bash
+node scripts/ci/e2e-smoke.cjs              # 完整流程：init→seed→backend:8104→web:3104→mock worker→playwright
+node scripts/ci/e2e-smoke.cjs --reuse-build  # 跳过前端构建（迭代用）
+```
+
+对 `.env` 指向的 stockdepth_wN 库起真实 backend+web 进程，管理员登录→创建分析任务
+（mock 引擎，不外呼模型/SMTP）→任务列表/详情报告→组合创建→手动交易→观察列表增删。
+设计与证据：`docs/refactor/notes/w4-e2e-smoke.md`；截图 `docs/refactor/notes/w4-shots/`。
+宿主缺 Chromium 系统库时按 `w4-baseline.md` §0 设 `FRONTEND_CHROMIUM` wrapper。
 
 ### 6.4 质量门禁
 

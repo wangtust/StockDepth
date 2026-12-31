@@ -45,14 +45,13 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith(route)
   );
   const isAdminRoute = pathname.startsWith('/admin');
-  const isDashboardRoute = pathname.startsWith('/dashboard');
   const isAuthRoute = pathname === '/sign-in' || pathname === '/sign-up';
 
   if (isProtectedRoute && !sessionCookie) {
     return NextResponse.redirect(new URL('/sign-in', request.url));
   }
 
-  let res = NextResponse.next();
+  const res = NextResponse.next();
 
   if (sessionCookie && request.method === 'GET') {
     try {

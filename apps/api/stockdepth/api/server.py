@@ -4,10 +4,12 @@ from stockdepth.api.usage import read_usage
 import base64
 import hmac
 import json
+import logging
 import os
 import subprocess
 import signal
 import threading
+from stockdepth.api.errors import classify_error, public_error_message
 from stockdepth.api.processes import RunnerRegistry
 import sys
 import time
@@ -20,6 +22,7 @@ from dotenv import load_dotenv
 from stockdepth.data.utils import safe_ticker_component
 from stockdepth.providers.api_key_env import get_api_key_env
 from stockdepth.providers.model_catalog import MODEL_OPTIONS
+from stockdepth.runtime_env import validate_server
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -137,10 +140,19 @@ def json_response(handler: SimpleHTTPRequestHandler, payload: object, status: in
     handler.wfile.write(body)
 
 
+# Generous bound for /api/start payloads (model configs + keys + prices stay
+# far below this); rejects absurd Content-Length values before buffering.
+MAX_JSON_BODY_BYTES = 2 * 1024 * 1024
+
+
 def read_json_body(handler: SimpleHTTPRequestHandler) -> dict:
     length = int(handler.headers.get("Content-Length") or "0")
     if length <= 0:
         return {}
+    if length > MAX_JSON_BODY_BYTES:
+        # HTTP/1.0 connection closes after the response, so not draining the
+        # body cannot desynchronize a following request.
+        raise ValueError(f"Request body exceeds the {MAX_JSON_BODY_BYTES} byte limit")
     return json.loads(handler.rfile.read(length).decode("utf-8"))
 
 
@@ -170,6 +182,21 @@ def authenticated(handler: SimpleHTTPRequestHandler) -> bool:
 
 def safe_run_id_component(value: str) -> str:
     return safe_ticker_component(value, max_len=120)
+
+
+# Static-serving narrowing (W4 F2, supervisor-approved blacklist): the viewer
+# directory also holds engine source, so never serve Python sources/bytecode,
+# __pycache__ trees, or hidden entries. Viewer assets (index.html, app.js,
+# style.css) and any other non-blacklisted file keep working.
+_FORBIDDEN_STATIC_DIRS = frozenset({'__pycache__'})
+_FORBIDDEN_STATIC_SUFFIXES = frozenset({'.py', '.pyc', '.pyo', '.pyd'})
+
+
+def static_path_allowed(path: Path) -> bool:
+    for part in path.parts:
+        if part.startswith('.') or part in _FORBIDDEN_STATIC_DIRS:
+            return False
+    return path.suffix.lower() not in _FORBIDDEN_STATIC_SUFFIXES
 
 
 def job_key(ticker: str, date: str, run_id: str | None = None) -> str:
@@ -290,11 +317,42 @@ def tail_file(path: Path, max_bytes: int = 16000) -> str:
 
 
 class Handler(SimpleHTTPRequestHandler):
+    # Bound a stalled/slow client so it cannot pin a server thread forever
+    # (socket-level read/write timeout; HTTP/1.0 closes the connection after).
+    # The worker client aborts at 30s, so 60s is generous.
+    timeout = 60
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(WEB_DIR), **kwargs)
 
+    def translate_path(self, path: str) -> str:
+        resolved = super().translate_path(path)
+        # Judge only the served-relative portion: absolute-path ancestors may
+        # legitimately live under hidden directories (e.g. ~/.local/...).
+        try:
+            relative = Path(resolved).relative_to(WEB_DIR)
+        except ValueError:
+            relative = None  # outside the served root: never serve
+        if relative is None or not static_path_allowed(relative):
+            # Guaranteed-missing sentinel: send_head answers 404 without
+            # touching the rejected file.
+            return str(WEB_DIR / '__static_rejected__')
+        return resolved
+
+    def handle_one_request(self) -> None:
+        self._request_started = time.monotonic()
+        super().handle_one_request()
+
     def log_message(self, format: str, *args) -> None:
-        sys.stderr.write("[%s] %s\n" % (time.strftime("%H:%M:%S"), format % args))
+        sys.stderr.write("[%s] %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), format % args))
+
+    def log_request(self, code='-', size='-') -> None:
+        # One-line access log: request line, status, bytes, duration. Never
+        # logs bodies or headers, so credentials and report content stay out
+        # of the service log.
+        started = getattr(self, '_request_started', None)
+        duration = ' {:.0f}ms'.format((time.monotonic() - started) * 1000) if started else ''
+        self.log_message('"%s" %s %s%s', self.requestline, str(code), str(size), duration)
 
     def do_GET(self) -> None:
         if not authenticated(self):
@@ -468,6 +526,7 @@ class Handler(SimpleHTTPRequestHandler):
                 },
             )
         except Exception as exc:
+            category = classify_error(exc)
             message = str(exc)
             configs = locals().get("models")
             for config in configs.values() if isinstance(configs, dict) else []:
@@ -478,11 +537,32 @@ class Handler(SimpleHTTPRequestHandler):
             legacy_secret = request_payload.get("api_key") if isinstance(request_payload, dict) else None
             if legacy_secret:
                 message = message.replace(legacy_secret, "[redacted]")
-            json_response(self, {"error": message}, 400)
+            if category == "internal":
+                # Details stay in the service log; the response is generalized
+                # so unexpected paths/internals never reach worker-persisted
+                # error text. Status stays 400 to avoid any consumer-visible
+                # status-code change (wire-frozen surface).
+                logging.getLogger("stockdepth.api").error(
+                    "Start request failed [%s] %s: %s", category, type(exc).__name__, message)
+            json_response(self, {"error": public_error_message(category, message)}, 400)
+
+
+def resolve_bind_host(env: dict | None = None) -> str:
+    """Bind address for the engine listener (W4 F11).
+
+    Defaults to loopback only, matching README and `.env.example`; deployments
+    that must expose the engine set STOCKDEPTH_WEB_HOST explicitly (the
+    Dockerfile does exactly that). An empty value is treated as unset — an
+    empty host would otherwise bind INADDR_ANY, silently reopening the port.
+    """
+    source = os.environ if env is None else env
+    value = source.get("STOCKDEPTH_WEB_HOST", "")
+    return value if value.strip() else "127.0.0.1"
 
 
 def main() -> None:
-    host = os.environ.get("STOCKDEPTH_WEB_HOST", "0.0.0.0")
+    validate_server()
+    host = resolve_bind_host()
     port = int(os.environ.get("STOCKDEPTH_WEB_PORT", "8008"))
     server = ThreadingHTTPServer((host, port), Handler)
     server.daemon_threads = True

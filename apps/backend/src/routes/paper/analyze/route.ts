@@ -1,26 +1,8 @@
-import { lockBillingAccounts, mutateCredits } from '@core/server/credits-ledger';
-import { ModelSelectionError, pinModelVersions } from '@core/analysis/model-versions';
-import { analysisDateSchema } from '@core/analysis/date-validation';
-import { publicAnalysisJob } from '@core/analysis/public-job';
-import { AmountRangeError } from '@core/paper/amount';
-import { buildPortfolioContext } from '@core/paper/portfolio-context';
-import { ensureInstrument } from '@core/market/catalogue';
-import { and, eq, inArray } from 'drizzle-orm';
-import { randomUUID } from 'node:crypto';
 import { NextResponse } from '@/http';
 import { z } from 'zod';
-import { db } from '@core/db/drizzle';
-import { getUser } from '@/auth';
-import { getDefaultModelConfig } from '@core/server/model-configs-server';
-import { getDepthCreditCostFromDb } from '@core/analysis/pricing-server';
-import {
-  analysisJobs,
-  paperAnalysisRuns,
-  paperPortfolios,
-  paperPositions,
-  watchlistItems
-} from '@core/db/schema';
-import { normalizeTicker } from '@core/market/tickers';
+import { analysisDateSchema } from '@core/analysis/date-validation';
+import { requireUser } from '@/guards';
+import * as paper from '@/services/paper';
 
 const analyzeSchema = z.object({
   portfolioId: z.coerce.number().int().positive(),
@@ -32,35 +14,10 @@ const analyzeSchema = z.object({
   analysts: z.array(z.string()).min(1).default(['market', 'social', 'news', 'fundamentals'])
 });
 
-function today() {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Hong_Kong',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).formatToParts(new Date());
-  const value = (type: string) =>
-    parts.find((part) => part.type === type)?.value || '';
-  return `${value('year')}-${value('month')}-${value('day')}`;
-}
-
 export async function POST(request: Request) {
-  try { return await enqueueAnalysis(request); }
-  catch (error) {
-    if (error instanceof ModelSelectionError) return NextResponse.json({error:error.message},{status:400});
-    if (error instanceof AmountRangeError) return NextResponse.json(
-      { error: 'Monetary valuation exceeds the supported safe integer range.' }, { status: 422 }
-    );
-    throw error;
-  }
-}
-
-async function enqueueAnalysis(request: Request) {
-  const currentUser = await getUser();
-  if (!currentUser) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
+  const user = await requireUser();
+  // Frozen: malformed JSON rejects here → 500 via the global handler. The
+  // service maps ModelSelectionError→400 and AmountRangeError→422 internally.
   const parsed = analyzeSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json(
@@ -68,126 +25,6 @@ async function enqueueAnalysis(request: Request) {
       { status: 400 }
     );
   }
-
-  const data = parsed.data;
-  const modelConfig = await getDefaultModelConfig();
-  if (!modelConfig) {
-    return NextResponse.json(
-      { error: 'No active model config is available. Please ask an admin to configure a model.' },
-      { status: 400 }
-    );
-  }
-
-  const creditCost = await getDepthCreditCostFromDb(data.depth);
-  const uniqueItemIds = [...new Set(data.watchlistItemIds)];
-  const totalCreditCost = creditCost * uniqueItemIds.length;
-  const tradeDate = data.tradeDate || today();
-
-  const [portfolio] = await db
-    .select()
-    .from(paperPortfolios)
-    .where(
-      and(
-        eq(paperPortfolios.id, data.portfolioId),
-        eq(paperPortfolios.userId, currentUser.id),
-        eq(paperPortfolios.status, 'active')
-      )
-    )
-    .limit(1);
-
-  if (!portfolio) {
-    return NextResponse.json({ error: 'Portfolio not found.' }, { status: 404 });
-  }
-
-  const [items, positions] = await Promise.all([
-    db
-      .select()
-      .from(watchlistItems)
-      .where(
-        and(
-          eq(watchlistItems.userId, currentUser.id),
-          eq(watchlistItems.isActive, true),
-          inArray(watchlistItems.id, uniqueItemIds)
-        )
-      ),
-    db
-      .select()
-      .from(paperPositions)
-      .where(eq(paperPositions.portfolioId, portfolio.id))
-  ]);
-
-  if (items.length !== uniqueItemIds.length) {
-    return NextResponse.json(
-      { error: 'One or more selected stocks are no longer in your watchlist.' },
-      { status: 400 }
-    );
-  }
-
-  const contexts = new Map(items.map(item => [item.id, buildPortfolioContext({
-    portfolio, positions, targetTicker: normalizeTicker(item.ticker),
-    watchlist: items.map(watchlistItem => watchlistItem.ticker),
-  })]));
-
-  const jobs = await db.transaction(async (tx) => {
-    const [account] = await lockBillingAccounts(tx,[currentUser.id]);
-    if (!account || account.analysisCredits < totalCreditCost) return null;
-    const pinned = await pinModelVersions(tx,modelConfig,modelConfig);
-    let remainingCredits = account.analysisCredits;
-
-    const createdJobs = [];
-    for (const item of items) {
-      const ticker = normalizeTicker(item.ticker);
-      const context = contexts.get(item.id)!;
-
-      const instrument = await ensureInstrument(ticker, tx);
-      const [createdJob] = await tx
-        .insert(analysisJobs)
-        .values({
-          runId: `saas-job-${randomUUID()}`,
-          userId: currentUser.id,
-          ticker,
-          instrumentId: instrument.id,
-          tradeDate,
-          realtimeData: data.realtimeData,
-          language: data.language,
-          depth: data.depth,
-          analysts: JSON.stringify(data.analysts),
-          ...pinned,
-          chargedCredits: creditCost,
-          status: 'queued'
-        })
-        .returning();
-
-      const charged = await mutateCredits(tx,{userId:currentUser.id,jobId:createdJob.id,amount:-creditCost,
-        reason:'paper_portfolio_analysis',operationKey:`analysis-charge:${createdJob.id}`});
-      remainingCredits = charged.balance;
-
-      await tx.insert(paperAnalysisRuns).values({
-        portfolioId: portfolio.id,
-        userId: currentUser.id,
-        watchlistItemId: item.id,
-        analysisJobId: createdJob.id,
-        ticker,
-        context
-      });
-
-      createdJobs.push(createdJob);
-    }
-
-    return {
-      jobs: createdJobs,
-      creditCost,
-      totalCreditCost,
-      remainingCredits
-    };
-  });
-
-  if (!jobs) {
-    return NextResponse.json(
-      { error: `Not enough analysis credits. This batch costs ${totalCreditCost} credits.` },
-      { status: 402 }
-    );
-  }
-
-  return NextResponse.json({ ...jobs, jobs: jobs.jobs.map(publicAnalysisJob) }, { status: 201 });
+  const result = await paper.enqueuePortfolioAnalysis(user.id, parsed.data);
+  return NextResponse.json(result, { status: 201 });
 }

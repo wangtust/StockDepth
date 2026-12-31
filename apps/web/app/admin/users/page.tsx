@@ -1,9 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
 import { PageHeader } from '@/components/page-header';
 import { Search } from 'lucide-react';
+import { Select } from '@/components/ui/select';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
 import { backendJson } from '@/lib/backend/server-api';
 import { setUserRole, setUserStatus } from '@/app/admin/actions';
@@ -25,18 +26,121 @@ async function setUserStatusAction(formData: FormData) {
   await setUserStatus(formData);
 }
 
+type UserRow = {
+  id: number; name: string | null; email: string; role: string; status: string;
+  createdAt: string; analysisCredits: number | null; inviteCode: string | null;
+};
+
 export default async function AdminUsersPage({ searchParams }: PageProps) {
   const admin = await requirePlatformAdmin();
   const { q = '' } = await searchParams;
   const query = q.trim();
   const canManageRoles = admin.role === 'super_admin';
 
-  type UserRow = {
-    id: number; name: string | null; email: string; role: string; status: string;
-    createdAt: string; analysisCredits: number | null; inviteCode: string | null;
-  };
   const data = await backendJson<{ rows: UserRow[] }>(`/api/admin/users?q=${encodeURIComponent(query)}`);
   const rows = data?.rows ?? [];
+
+  const columns: DataTableColumn<UserRow>[] = [
+    {
+      id: 'user',
+      header: 'User',
+      sortable: true,
+      sortValue: (row) => row.email,
+      cell: (user) => (
+        <div className="min-w-[200px]">
+          <div className="font-medium text-foreground">{user.name || 'Unnamed'}</div>
+          <div className="text-muted-foreground">{user.email}</div>
+          <div className="text-xs text-muted-foreground tabular">#{user.id}</div>
+        </div>
+      )
+    },
+    {
+      id: 'role',
+      header: 'Platform Role',
+      sortable: true,
+      sortValue: (row) => row.role,
+      cell: (user) =>
+        canManageRoles ? (
+          <form action={setUserRoleAction} className="flex items-center gap-2">
+            <input type="hidden" name="userId" value={user.id} />
+            <Select name="role" defaultValue={user.role} className="h-9 w-auto min-w-[130px]">
+              <option value="member">Member</option>
+              <option value="admin">Admin</option>
+              <option value="super_admin">Super Admin</option>
+            </Select>
+            <Button type="submit" size="sm" variant="outline" className="rounded-lg">
+              Save
+            </Button>
+          </form>
+        ) : (
+          <StatusBadge status={user.role} />
+        )
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      sortable: true,
+      sortValue: (row) => row.status,
+      cell: (user) => <StatusBadge status={user.status} />
+    },
+    {
+      id: 'credits',
+      header: 'Credits',
+      align: 'right',
+      sortable: true,
+      sortValue: (row) => row.analysisCredits ?? 0,
+      cell: (user) => (
+        <span className="font-semibold text-foreground tabular">
+          {user.analysisCredits}
+        </span>
+      )
+    },
+    {
+      id: 'invite',
+      header: 'Invite Code',
+      cell: (user) => (
+        <span className="font-mono text-sm tracking-[0.2em] text-muted-foreground">
+          {user.inviteCode || '------'}
+        </span>
+      )
+    },
+    {
+      id: 'joined',
+      header: 'Joined',
+      sortable: true,
+      sortValue: (row) => row.createdAt,
+      cell: (user) => (
+        <span className="text-muted-foreground tabular">
+          {formatAdminDateTime(user.createdAt)}
+        </span>
+      )
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      cell: (user) =>
+        user.id === admin.id ? (
+          <span className="text-xs text-muted-foreground">Current admin</span>
+        ) : (
+          <form action={setUserStatusAction}>
+            <input type="hidden" name="userId" value={user.id} />
+            <input
+              type="hidden"
+              name="status"
+              value={user.status === 'active' ? 'disabled' : 'active'}
+            />
+            <Button
+              type="submit"
+              size="sm"
+              variant={user.status === 'active' ? 'destructive' : 'outline'}
+              className="rounded-lg"
+            >
+              {user.status === 'active' ? 'Disable' : 'Restore'}
+            </Button>
+          </form>
+        )
+    }
+  ];
 
   return (
     <div className="space-y-6">
@@ -46,7 +150,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
       >
         <form className="flex gap-2" action="/admin/users">
           <div className="relative">
-            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input name="q" placeholder="Search users" defaultValue={query} className="w-56 pl-9" />
           </div>
           <Button type="submit" variant="outline" className="rounded-lg">
@@ -55,94 +159,23 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
         </form>
       </PageHeader>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>User Directory</CardTitle>
+      <Card className="py-5">
+        <CardHeader className="px-6">
+          <CardTitle className="text-base">User Directory</CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="py-3 pr-4 font-medium">User</th>
-                  <th className="py-3 pr-4 font-medium">Platform Role</th>
-                  <th className="py-3 pr-4 font-medium">Status</th>
-                  <th className="py-3 pr-4 font-medium">Credits</th>
-                  <th className="py-3 pr-4 font-medium">Invite Code</th>
-                  <th className="py-3 pr-4 font-medium">Joined</th>
-                  <th className="py-3 pr-4 font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {rows.map((user) => (
-                  <tr key={user.id} className="transition-colors hover:bg-slate-50/70">
-                    <td className="py-3 pr-4">
-                      <div className="font-medium text-slate-950">
-                        {user.name || 'Unnamed'}
-                      </div>
-                      <div className="text-slate-600">{user.email}</div>
-                      <div className="text-xs text-slate-400 tabular">#{user.id}</div>
-                    </td>
-                    <td className="py-3 pr-4">
-                      {canManageRoles ? (
-                        <form action={setUserRoleAction} className="flex items-center gap-2">
-                          <input type="hidden" name="userId" value={user.id} />
-                          <Select
-                            name="role"
-                            defaultValue={user.role}
-                            className="h-9 w-auto min-w-[130px]"
-                          >
-                            <option value="member">Member</option>
-                            <option value="admin">Admin</option>
-                            <option value="super_admin">Super Admin</option>
-                          </Select>
-                          <Button type="submit" size="sm" variant="outline" className="rounded-lg">
-                            Save
-                          </Button>
-                        </form>
-                      ) : (
-                        <StatusBadge status={user.role} />
-                      )}
-                    </td>
-                    <td className="py-3 pr-4">
-                      <StatusBadge status={user.status} />
-                    </td>
-                    <td className="py-3 pr-4 font-semibold text-slate-950 tabular">
-                      {user.analysisCredits}
-                    </td>
-                    <td className="py-3 pr-4 font-mono text-sm tracking-[0.2em] text-slate-700">
-                      {user.inviteCode || '------'}
-                    </td>
-                    <td className="py-3 pr-4 text-slate-600 tabular">
-                      {formatAdminDateTime(user.createdAt)}
-                    </td>
-                    <td className="py-3 pr-4">
-                      {user.id === admin.id ? (
-                        <span className="text-xs text-slate-500">Current admin</span>
-                      ) : (
-                        <form action={setUserStatusAction}>
-                          <input type="hidden" name="userId" value={user.id} />
-                          <input
-                            type="hidden"
-                            name="status"
-                            value={user.status === 'active' ? 'disabled' : 'active'}
-                          />
-                          <Button
-                            type="submit"
-                            size="sm"
-                            variant={user.status === 'active' ? 'destructive' : 'outline'}
-                            className="rounded-lg"
-                          >
-                            {user.status === 'active' ? 'Disable' : 'Restore'}
-                          </Button>
-                        </form>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        <CardContent className="px-6">
+          <DataTable
+            columns={columns}
+            rows={rows}
+            rowKey={(user) => user.id}
+            caption="User directory with roles, status, and access actions"
+            minWidth={900}
+            empty={
+              <p className="py-10 text-center text-sm text-muted-foreground">
+                No users match this search.
+              </p>
+            }
+          />
         </CardContent>
       </Card>
     </div>

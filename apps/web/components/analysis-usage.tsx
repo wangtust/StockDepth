@@ -7,9 +7,10 @@ export type UsageJob = {
   startedAt?: string | Date | null;
   completedAt?: string | Date | null;
   updatedAt?: string | Date;
-  inputTokens?: number;
-  outputTokens?: number;
-  totalTokens?: number;
+  /** Nullable: missing provider usage is never treated as zero. */
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  totalTokens?: number | null;
   tokenUsageComplete?: boolean;
 };
 export type UsageCall = {

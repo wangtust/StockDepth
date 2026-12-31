@@ -156,6 +156,8 @@ node scripts/ci/build-web.cjs
 
 Database integration tests use `node scripts/ci/test-integration.cjs` and require an explicit `CI_POSTGRES_URL`: dedicated PostgreSQL 16 on `127.0.0.1`, a port other than 5432, the `stockdepth_ci` role, and the `stockdepth_ci_admin` database. Never run write tests against application databases.
 
+End-to-end smoke (real backend + web processes against your scratch database, mock analysis engine, no external calls): `node scripts/ci/e2e-smoke.cjs`. See `docs/runbook.md` §6.3 and `docs/refactor/notes/w4-e2e-smoke.md`.
+
 ## License and attribution
 
 Original StockDepth code is licensed under the [Apache License 2.0](LICENSE). The overall application architecture, business workflows, and database design were created by the StockDepth author. Third-party code retains its original copyright and license notices:

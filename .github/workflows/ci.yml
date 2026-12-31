@@ -29,6 +29,19 @@ jobs:
       - run: pnpm --dir apps/web exec tsc --noEmit --incremental false
       - run: pnpm --dir apps/workers exec tsc --noEmit --incremental false
       - run: pnpm --dir apps/backend exec tsc --noEmit
+  lint:
+    name: ESLint baseline (ratchet)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-ci
+      # Ratchet: --max-warnings equals the recorded baseline (docs/refactor/notes/
+      # w4-lint-proposal.md). New violations fail; fixing them lowers the cap in
+      # package.json — never raise it.
+      - run: pnpm lint
   python:
     name: Python offline tests
     runs-on: ubuntu-latest
@@ -149,7 +162,7 @@ jobs:
   required:
     name: CI required
     if: always()
-    needs: [types, python, frontend, build, integration, security, dependencies, secrets]
+    needs: [types, lint, python, frontend, build, integration, security, dependencies, secrets]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

@@ -1,11 +1,25 @@
+import { z } from 'zod';
 import { NextResponse } from '@/http';
-import { getUser } from '@/auth';
-import { instrumentDetail } from '@core/market/service';
-export async function GET(request:Request,{params}:{params:Promise<{id:string}>}) {
-  if (!await getUser()) return NextResponse.json({error:'Unauthorized'},{status:401});
-  const {id}=await params;
-  const search=new URL(request.url).searchParams,before=search.get('before'),limit=search.get('limit');
-  if (!/^\d+$/.test(id)||Number(id)<1||Number(id)>2147483647 || (before!==null && (!/^\d{4}-\d{2}-\d{2}$/.test(before)||!Number.isFinite(Date.parse(before))||new Date(before).toISOString().slice(0,10)!==before)) || (limit!==null && (!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>370))) return NextResponse.json({error:'Invalid query'},{status:400});
-  const result=await instrumentDetail(Number(id),{before:before??undefined,limit:limit?Number(limit):260});
-  return result?NextResponse.json(result):NextResponse.json({error:'Not found'},{status:404});
+import { requireUser } from '@/guards';
+import { parseQuery, parseWith } from '@/validate';
+import * as market from '@/services/market';
+
+const instrumentIdSchema = z.string().regex(/^\d+$/).transform(Number).refine((n) => n >= 1 && n <= 2147483647);
+
+const detailQuerySchema = z.object({
+  before: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine((v) => Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v)
+    .optional(),
+  limit: z.string().regex(/^\d+$/).transform(Number).refine((n) => n >= 1 && n <= 370).optional()
+});
+
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  await requireUser();
+  const { id } = await params;
+  const instrumentId = parseWith(instrumentIdSchema, id, { message: 'Invalid query' });
+  const query = parseQuery(detailQuerySchema, new URL(request.url), { message: 'Invalid query' });
+  const result = await market.getInstrumentDetail(instrumentId, { before: query.before, limit: query.limit ?? 260 });
+  return result ? NextResponse.json(result) : NextResponse.json({ error: 'Not found' }, { status: 404 });
 }

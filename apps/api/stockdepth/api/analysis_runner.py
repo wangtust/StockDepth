@@ -19,6 +19,7 @@ from stockdepth.api.execution_metrics import save_execution_metrics
 from stockdepth.api.timing import TimingRecorder, CURRENT_TIMING
 from stockdepth.data.utils import safe_ticker_component
 from stockdepth.default_config import DEFAULT_CONFIG
+from stockdepth.runtime_env import validate_runner
 from stockdepth.workflows.checkpointer import clear_checkpoint, checkpoint_step, get_checkpointer, thread_id
 from stockdepth.workflows.trading_graph import StockDepthGraph
 from stockdepth.workflows.execution_config import execution_config
@@ -220,6 +221,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
+    validate_runner()
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("stockdepth").setLevel(logging.INFO)
     args = parse_args()
@@ -391,5 +393,8 @@ if __name__ == "__main__":
                     message = message.replace(secret, "[redacted]")
         except (TypeError, ValueError):
             pass
-        logging.error("Analysis failed: %s", message)
+        # "Analysis failed:" is a failure marker consumed by the API server's
+        # run status; the category suffix is additive for operator diagnostics.
+        from stockdepth.api.errors import classify_error
+        logging.error("Analysis failed: %s (category=%s)", message, classify_error(error))
         raise SystemExit(1)

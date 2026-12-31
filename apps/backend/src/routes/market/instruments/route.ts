@@ -1,10 +1,26 @@
+import { z } from 'zod';
 import { NextResponse } from '@/http';
-import { getUser } from '@/auth';
-import { listInstruments } from '@core/market/service';
-export async function GET(request:Request) {
-  if (!await getUser()) return NextResponse.json({error:'Unauthorized'},{status:401});
-  const params=new URL(request.url).searchParams;
-  const before=params.get('before'),limit=params.get('limit'),q=params.get('q')??'';
-  if (q.length>80 || (before!==null && (!/^\d+$/.test(before)||Number(before)<1||Number(before)>2147483647)) || (limit!==null && (!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>100))) return NextResponse.json({error:'Invalid query'},{status:400});
-  return NextResponse.json(await listInstruments({q,before:before?Number(before):undefined,limit:limit?Number(limit):30}));
+import { requireUser } from '@/guards';
+import { parseQuery } from '@/validate';
+import * as market from '@/services/market';
+
+const idPattern = /^\d+$/;
+const inRange = (n: number, max: number) => n >= 1 && n <= max;
+
+const listQuerySchema = z.object({
+  q: z.string().max(80).default(''),
+  before: z.string().regex(idPattern).transform(Number).refine((n) => inRange(n, 2147483647)).optional(),
+  limit: z.string().regex(idPattern).transform(Number).refine((n) => inRange(n, 100)).optional(),
+  // Additive opt-in: include=quote attaches a latestQuote summary per item.
+  // Any other value is ignored (unknown query params stay lenient, as before).
+  include: z.string().optional()
+});
+
+export async function GET(request: Request) {
+  await requireUser();
+  const query = parseQuery(listQuerySchema, new URL(request.url), { message: 'Invalid query' });
+  return NextResponse.json(await market.listInstruments(
+    { q: query.q, before: query.before, limit: query.limit ?? 30 },
+    { includeQuote: query.include === 'quote' }
+  ));
 }

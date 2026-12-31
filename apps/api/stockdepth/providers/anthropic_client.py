@@ -62,6 +62,13 @@ class AnthropicClient(BaseLLMClient):
                 continue
             llm_kwargs[key] = self.kwargs[key]
 
+        # Fallback deadline for direct construction (e.g. CLI): langchain
+        # passes timeout=None explicitly, which disables the SDK's own default,
+        # so an unspecified timeout would otherwise hang indefinitely. The
+        # runner path always supplies an explicit timeout, where this is a
+        # no-op. "timeout" is the field alias for default_request_timeout.
+        llm_kwargs.setdefault("timeout", 600)
+
         for key, value in provider_runtime_options('anthropic', llm_kwargs.get('base_url') or self.base_url,
                 self.kwargs.get('requests_per_minute'), self.kwargs.get('rate_limit_scope')).items():
             llm_kwargs.setdefault(key, value)

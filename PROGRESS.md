@@ -57,7 +57,7 @@
 1. ~~model-fixture 种子测试~~ ✅ **已完成**（analysis-create.test.ts 4/4）。
 2. ~~additive 字段~~ ✅ **已完成**：`/api/admin/overview` + `accountCount`（billing_accounts 计数）；`/api/market/instruments` + **opt-in** `?include=quote` → 每 item `latestQuote`（core `marketRecords` 批量查询，无 N+1；默认 wire 不变）。集成断言各补（market 8/8 含 2 新、admin overview accountCount）。wire diff 仅 +accountCount（approved additive），latestQuote opt-in 不改默认捕获。集成 80/80。
 3. admin 域迁移 ✅ **已完成**（子批 1+2，见域迁移进度）。
-4. OpenAPI 3.1 spec（apps/backend/openapi.yaml）+ `docs/api.md`。
+4. ~~OpenAPI 3.1 spec + docs/api.md~~ ✅ **已完成**：`apps/backend/openapi.yaml`（OpenAPI 3.1，52 paths/59 ops = 契约 58 端点全覆盖 + additive health/ready；YAML 校验通过、无 dangling $ref；文档化 D-01~D-04、`{error}` 形状、429/Retry-After、x-request-id、表单式语义、additive 字段）。人类可读参考 → `docs/refactor/notes/w2-api.md`（docs/ 属 W4，待监工归档为 docs/api.md）。
 5. backend 包 lint 10 条清零（worktree 无 eslint——按 W4-lint-proposal 规则类自查，残差留集成期）。
 6. 最终门禁全量复跑（tsc/单测/集成 80/security/test-integration）→ Phase 3 完成报告 → 宣布待集成+冻结。
 
@@ -65,6 +65,13 @@
 1. ~~**23505 重复邮箱 409 修复**~~ **已裁决批准（第 6 轮）**：契约 §1.1 本就规定 409 冲突语义，500 是 drizzle `.cause` 包装导致的死分支 bug；修复属契约合规而非 wire 破坏。`pgErrorCode()` 已落地（updateProfile + 全局 handler）。`admin-actions.ts` dbErrorCode 日志修复留待 admin 域（已批准）。serviceStatuses 快照归一化已批准——范围严格限于机器派生非确定字段（ps 扫描/TCP 探活），不扩大到业务字段。
 
 ## 日志
+
+### 2026-12-31（第 13 段）
+- **任务**：Phase 3 项 2——OpenAPI 3.1 spec + API 文档。
+- **产出**：`apps/backend/openapi.yaml`（OpenAPI 3.1.0；52 paths / 59 operations = 契约 §1 全部 58 端点 + additive `/api/health/ready`；components 复用 Error/SessionUser schema + 401/403/404/429/FormError/ServerError responses + x-request-id/Retry-After headers；info.description 记录冻结 wire 约定 + D-01~D-04 裁决语义）。`docs/refactor/notes/w2-api.md`（人类可读 API 参考：约定、裁决语义表、按域端点映射、additive 字段、错误/可观测内部机制；docs/ 属 W4，待监工归档为 docs/api.md）。
+- **校验**：PyYAML safe_load 通过；程序化核对契约 58 端点 ↔ spec 59 ops——`in contract but MISSING from spec: []`、`additive: [(GET, /api/health/ready)]`；无 dangling `$ref`；所有 op 有 responses。
+- **修复过程**：初版有两处 YAML 缺陷（anyOf 行 `$ref` 值缺右引号；若干 description 以反引号/单引号开头破坏 plain scalar）——以脚本将 97 个未加引号 description/summary/title 值统一双引号包裹 + 手工修正 1 处未闭合单引号（line 487），最终校验通过。
+- **备注**：openapi.yaml 在 apps/backend/（我所有权内）；docs/api.md 因 docs/ 属 W4，写入我的 notes 区待归档。
 
 ### 2026-12-31（第 12 段）
 - **任务**：Phase 3 项 1——additive 字段（W1 等待，最高优先）。

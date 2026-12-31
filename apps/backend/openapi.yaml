@@ -1,0 +1,1157 @@
+openapi: 3.1.0
+info:
+  title: "StockDepth Backend API"
+  version: '1.0.0'
+  description: |
+    StockDepth backend REST API (Node/Hono, `apps/backend`).
+
+    ## Frozen wire conventions (CONTRACTS §1)
+    - **Error shape**: every error response is `{ "error": string }` plus the HTTP
+      status. Optional additive fields `code` (machine-readable) and `details`
+      may appear; clients must tolerate their absence. Error text never leaks
+      stack traces, paths, SQL, or secrets.
+    - **Status semantics**: 400 invalid input / 401 unauthenticated / 403 not
+      permitted / 404 not found / 409 conflict / 422 out-of-range monetary value /
+      429 rate limited / 5xx internal.
+    - **Request id**: every response carries `x-request-id` (a safe inbound value
+      is echoed, otherwise a UUID is minted).
+    - **Auth**: HS256 JWT `session` HttpOnly cookie (`AUTH_SECRET` shared with the
+      frontend). The backend is authoritative on user status/role for every call.
+    - **Form-style endpoints** (sign-up, account mutations, admin mutations) render
+      expected business failures as `200` + `{ "error": string }` (the frontend
+      server actions read `result.error` / `result.success`); guard failures are
+      still proper 4xx.
+    - **Rate limiting**: sensitive public endpoints return `429` + `Retry-After`.
+    - **Additive fields** (approved, W1): `GET /api/admin/overview` may include
+      `accountCount`; `GET /api/market/instruments?include=quote` adds
+      `latestQuote` per item.
+
+    ## Adjudicated semantics (D-01..D-04, supervisor-approved "preserve current")
+    - **D-01** `PATCH /api/market/instruments/{id}/sync` is admin+super_admin
+      (not super-only).
+    - **D-02** `GET /api/stripe/checkout` is public (Stripe browser-redirect
+      landing); it degrades to a redirect, never a crash, when unconfigured.
+    - **D-03** `/api/admin/*` returns **403** for anonymous callers (not 401).
+    - **D-04** form-style endpoints use `200` + `{error}` for business failures.
+servers:
+  - url: http://127.0.0.1:8009
+    description: "Local backend (BACKEND_PORT/BACKEND_HOST)"
+tags:
+  - name: health
+  - name: auth
+  - name: user
+  - name: account
+  - name: public
+  - name: analysis
+  - name: market
+  - name: paper
+  - name: stripe
+  - name: admin
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: session
+  headers:
+    XRequestId:
+      description: "Per-request correlation id."
+      schema: { type: string }
+    RetryAfter:
+      description: "Seconds to wait before retrying."
+      schema: { type: integer }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, description: User-safe message; never leaks internals. }
+        code: { type: string, description: 'Optional additive machine-readable code.' }
+        details: { type: object, description: 'Optional additive structured details.' }
+    SessionUser:
+      type: object
+      description: "Public projection of the session user (passwordHash never included)."
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        name: { type: [string, 'null'] }
+        role: { type: string, enum: [member, admin, super_admin] }
+        status: { type: string }
+        analysisCredits: { type: integer }
+        inviteCode: { type: [string, 'null'] }
+    Success:
+      type: object
+      properties:
+        success: { type: string }
+  responses:
+    BadRequest:
+      description: "Invalid input."
+      headers: { x-request-id: { $ref: '#/components/headers/XRequestId' } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: 'Invalid request' }
+    Unauthorized:
+      description: "Not authenticated (401)."
+      headers: { x-request-id: { $ref: '#/components/headers/XRequestId' } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: Unauthorized }
+    Forbidden:
+      description: "Not permitted (403). Admin endpoints also use this for anonymous callers (D-03)."
+      headers: { x-request-id: { $ref: '#/components/headers/XRequestId' } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: Forbidden }
+    NotFound:
+      description: "Not found (404)."
+      headers: { x-request-id: { $ref: '#/components/headers/XRequestId' } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: 'Not found' }
+    Conflict:
+      description: "Conflict (409), e.g. duplicate email."
+      headers: { x-request-id: { $ref: '#/components/headers/XRequestId' } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: "Rate limited (429)."
+      headers:
+        x-request-id: { $ref: '#/components/headers/XRequestId' }
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: 'Too many requests' }
+    FormError:
+      description: "Form-style business failure (D-04) — HTTP 200 with { error }."
+      headers: { x-request-id: { $ref: '#/components/headers/XRequestId' } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ServerError:
+      description: "Internal error (500); generic message, internals logged server-side."
+      headers: { x-request-id: { $ref: '#/components/headers/XRequestId' } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: 'Internal server error.' }
+paths:
+  /api/health:
+    get:
+      tags: [health]
+      summary: "Liveness probe"
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: "Alive."
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean } } }
+  /api/health/ready:
+    get:
+      tags: [health]
+      summary: "Readiness probe (DB ping) — additive"
+      description: "Returns 200 when the database answers `select 1` within 2s, else 503."
+      operationId: getHealthReady
+      security: []
+      responses:
+        '200':
+          description: "Ready."
+          headers: { cache-control: { schema: { type: string } } }
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean } } }
+        '503':
+          $ref: '#/components/responses/ServerError'
+  /api/auth/sign-in:
+    post:
+      tags: [auth]
+      summary: "Sign in (issues session cookie)"
+      operationId: signIn
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8, maxLength: 100 }
+                redirect: { type: string, maxLength: 200 }
+                packId: { type: string, maxLength: 60 }
+      responses:
+        '200':
+          description: 'Signed in. `{ redirect: /admin|/dashboard }`, or `{ stripeUrl }` for the checkout redirect.'
+          headers:
+            x-request-id: { $ref: '#/components/headers/XRequestId' }
+            Set-Cookie: { schema: { type: string }, description: session cookie }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: "Invalid credentials — body `{ error, email }`."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - { type: object, properties: { email: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/auth/sign-up:
+    post:
+      tags: [auth]
+      summary: "Sign up (email verification code flow) — form-style"
+      operationId: signUp
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, verificationCode, password]
+              properties:
+                email: { type: string, format: email }
+                verificationCode: { type: string, pattern: '^[0-9]{6}$' }
+                password: { type: string, minLength: 8, maxLength: 100 }
+                inviteCode: { type: string }
+                redirect: { type: string }
+                packId: { type: string }
+      responses:
+        '200':
+          description: 'Success `{ redirect: /dashboard }` or `{ stripeUrl }`; business failure is 200 + `{ error, email }` (D-04).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/auth/sign-out:
+    post:
+      tags: [auth]
+      summary: "Sign out (clears session)"
+      operationId: signOut
+      responses:
+        '200':
+          description: "Signed out."
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/auth/session:
+    get:
+      tags: [auth]
+      summary: "Current session user (cookie), or null"
+      operationId: getSession
+      security: []
+      responses:
+        '200':
+          description: "SessionUser, or `null` when anonymous (200+null, not 401)."
+          content:
+            application/json:
+              schema: { anyOf: [{ $ref: '#/components/schemas/SessionUser' }, { type: 'null' }] }
+  /api/auth/signup-code:
+    post:
+      tags: [auth]
+      summary: "Send signup verification code (strict origin, rate limited)"
+      operationId: signupCode
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties: { email: { type: string, format: email } }
+      responses:
+        '200':
+          description: "Code issued."
+          headers: { cache-control: { schema: { type: string } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/ServerError' }
+  /api/user:
+    get:
+      tags: [user]
+      summary: "Current user public info, or null"
+      operationId: getCurrentUser
+      responses:
+        '200':
+          description: "SessionUser, or `null` when anonymous."
+          content:
+            application/json:
+              schema: { anyOf: [{ $ref: '#/components/schemas/SessionUser' }, { type: 'null' }] }
+  /api/account:
+    get:
+      tags: [account]
+      summary: "Current account (credits, billing), or null"
+      operationId: getCurrentAccount
+      responses:
+        '200':
+          description: "Account object (no passwordHash), or `null` when anonymous."
+          content:
+            application/json:
+              schema: { type: [object, 'null'] }
+  /api/account/update:
+    post:
+      tags: [account]
+      summary: "Update profile — form-style"
+      operationId: updateAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: 'Success `{ name, success }`; validation failure 200 + `{ error }` (D-04).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: "Duplicate email."
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'That email is already registered.' }
+  /api/account/password:
+    post:
+      tags: [account]
+      summary: "Change password — form-style"
+      operationId: updatePassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword, confirmPassword]
+              properties:
+                currentPassword: { type: string, minLength: 8 }
+                newPassword: { type: string, minLength: 8 }
+                confirmPassword: { type: string, minLength: 8 }
+      responses:
+        '200':
+          description: 'Success `{ success }`; failure 200 + `{ error }` (D-04).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/account/delete:
+    post:
+      tags: [account]
+      summary: "Delete (soft) account — form-style"
+      operationId: deleteAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties: { password: { type: string, minLength: 8 } }
+      responses:
+        '200':
+          description: 'Success `{ redirect: /sign-in }`; wrong password 200 + `{ error }` (D-04).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/account/activity:
+    get:
+      tags: [account]
+      summary: "My activity feed (most recent 100)"
+      operationId: getMyActivity
+      responses:
+        '200':
+          description: "`{ logs: [...] }`."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { logs: { type: array, items: { type: object } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/public/jobs:
+    get:
+      tags: [public]
+      summary: "Public shared analysis list (rate limited 60/min/client)"
+      operationId: listPublicJobs
+      security: []
+      parameters:
+        - { name: ticker, in: query, schema: { type: string } }
+        - { name: date, in: query, schema: { type: string } }
+        - { name: language, in: query, schema: { type: string } }
+        - { name: before, in: query, schema: { type: string }, description: 'Opaque cursor (ISO_date_uuid).' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: "Shared jobs (author anonymized)."
+          headers: { cache-control: { schema: { type: string } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/public/jobs/{publicId}:
+    get:
+      tags: [public]
+      summary: "Public shared analysis detail (rate limited)"
+      operationId: getPublicJob
+      security: []
+      parameters:
+        - { name: publicId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: "Shared job detail."
+          headers: { cache-control: { schema: { type: string } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/analysis/jobs:
+    get:
+      tags: [analysis]
+      summary: "My analysis jobs (cursor paginated)"
+      operationId: listAnalysisJobs
+      parameters:
+        - { name: before, in: query, schema: { type: integer }, description: 'Job id cursor; invalid → 400 Invalid cursor.' }
+      responses:
+        '200':
+          description: '{ credits, pricing, models, jobs, nextCursor }.'
+          headers: { cache-control: { schema: { type: string } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [analysis]
+      summary: "Create analysis job (charges credits)"
+      operationId: createAnalysisJob
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ticker, depth]
+              properties:
+                ticker: { type: string, minLength: 1, maxLength: 40 }
+                tradeDate: { type: string }
+                realtimeData: { type: boolean, default: false }
+                language: { type: string, default: English }
+                depth: { type: integer, enum: [1, 3, 5] }
+                analysts: { type: array, items: { type: string } }
+                modelConfigId: { type: integer }
+                quickModelConfigId: { type: integer }
+                deepModelConfigId: { type: integer }
+      responses:
+        '201':
+          description: '{ job: PublicAnalysisJob }.'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '402':
+          description: "Insufficient credits — `{ error }`."
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/analysis/jobs/deleted:
+    get:
+      tags: [analysis]
+      summary: "Recently deleted (hidden) jobs"
+      operationId: listDeletedJobs
+      responses:
+        '200':
+          description: '{ jobs: [...] } (max 50).'
+          content:
+            application/json:
+              schema: { type: object, properties: { jobs: { type: array, items: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/analysis/jobs/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [analysis]
+      summary: "Job detail (reports/calls/resumptions); ?report=key for a single report with ETag/304"
+      operationId: getAnalysisJob
+      parameters:
+        - { name: report, in: query, required: false, schema: { type: string, maxLength: 80 } }
+      responses:
+        '200':
+          description: "{ job, reports, calls, resumptions } or `{ report }` (ETag; 304 on If-None-Match)."
+          headers:
+            cache-control: { schema: { type: string } }
+            ETag: { schema: { type: string } }
+        '304': { description: Conditional read satisfied (report branch). }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [analysis]
+      summary: "Soft-delete (hide) an owned job"
+      operationId: deleteAnalysisJob
+      responses:
+        '200':
+          description: '{ success: true }.'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/analysis/jobs/{id}/visibility:
+    patch:
+      tags: [analysis]
+      summary: "Toggle public/private visibility (owner; only complete jobs public)"
+      operationId: setJobVisibility
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [visibility]
+              properties: { visibility: { type: string, enum: [public, private] } }
+      responses:
+        '200':
+          description: '{ visibility, publicId, status: 200 }.'
+          headers: { cache-control: { schema: { type: string } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "Only completed jobs can be public — `{ error, status: 409 }`."
+  /api/analysis/jobs/{id}/retry:
+    post:
+      tags: [analysis]
+      summary: "Retry/continue a failed job (optional replacement models)"
+      operationId: retryAnalysisJob
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quickModelConfigId: { type: integer }
+                deepModelConfigId: { type: integer }
+      responses:
+        '200':
+          description: '{ job: PublicAnalysisJob }.'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: Auto-replacement limit reached. }
+        '503': { $ref: '#/components/responses/ServerError' }
+  /api/analysis/jobs/{id}/restore:
+    post:
+      tags: [analysis]
+      summary: "Restore a hidden job (owner)"
+      operationId: restoreAnalysisJob
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: '{ success: true }.'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/market/instruments:
+    get:
+      tags: [market]
+      summary: "Instrument catalogue search/list"
+      operationId: listInstruments
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 80 } }
+        - { name: before, in: query, schema: { type: integer } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { name: include, in: query, required: false, schema: { type: string, enum: [quote] }, description: 'Additive: include=quote attaches latestQuote per item (batched, no N+1).' }
+      responses:
+        '200':
+          description: '{ instruments: [InstrumentDTO(+latestQuote?)], nextCursor }.'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/market/instruments/{id}:
+    get:
+      tags: [market]
+      summary: "Instrument detail (quote + daily prices + sync state)"
+      operationId: getInstrument
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: before, in: query, schema: { type: string, format: date } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 370 } }
+      responses:
+        '200':
+          description: '{ instrument, latestQuote, dailyPrices, sync }.'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/market/instruments/{id}/decisions:
+    get:
+      tags: [market]
+      summary: "Historical decisions + price chart for an instrument"
+      operationId: getInstrumentDecisions
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: basis, in: query, schema: { type: string, enum: [analysis, generated], default: analysis } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: '{ prices, decisions, source, adjusted, currency, timezone, from, to }.'
+          headers: { cache-control: { schema: { type: string } } }
+        '400':
+          description: 'Invalid date basis / Invalid range (maximum 10 years).'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/market/instruments/{id}/sync:
+    patch:
+      tags: [market]
+      summary: "Toggle instrument sync (admin+super_admin — D-01)"
+      operationId: syncInstrument
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties: { enabled: { type: boolean } }
+      responses:
+        '200':
+          description: '{ id, enabled }.'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: "Anonymous (sync uses 401 for anonymous, unlike /api/admin/* 403)."
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/paper:
+    get:
+      tags: [paper]
+      summary: "Full paper-trading overview (portfolio/positions/trades/runs)"
+      operationId: getPaper
+      responses:
+        '200':
+          description: '{ credits, portfolio, positions, trades, analysisRuns, ... }.'
+          headers: { cache-control: { schema: { type: string } } }
+        '401':
+          description: "Anonymous — body `{ error }` with cache-control (timing headers preserved)."
+        '422':
+          description: "Stored monetary amount out of safe-integer range."
+  /api/paper/portfolio:
+    post:
+      tags: [paper]
+      summary: "Create (or reset an unused) paper portfolio"
+      operationId: createPortfolio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [initialCash]
+              properties:
+                name: { type: string, default: 'Paper Portfolio' }
+                initialCash: { type: number, exclusiveMinimum: 0, maximum: 1000000000 }
+      responses:
+        '201':
+          description: '{ portfolio }.'
+        '400':
+          description: "Invalid input, or a business conflict (e.g. active portfolio with trading history). P-09 — known business errors are 400+message; unexpected errors are 500."
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/paper/portfolio/settings:
+    patch:
+      tags: [paper]
+      summary: "Update portfolio settings (auto-trade)"
+      operationId: updatePortfolioSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [portfolioId, autoTradeEnabled]
+              properties:
+                portfolioId: { type: integer }
+                autoTradeEnabled: { type: boolean }
+      responses:
+        '200':
+          description: '{ portfolio }.'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: '{ error: Portfolio not found. }' }
+  /api/paper/analyze:
+    post:
+      tags: [paper]
+      summary: "Enqueue a batch portfolio analysis (charges credits per item)"
+      operationId: analyzePortfolio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [portfolioId, watchlistItemIds, depth]
+              properties:
+                portfolioId: { type: integer }
+                watchlistItemIds: { type: array, items: { type: integer }, minItems: 1, maxItems: 20 }
+                tradeDate: { type: string }
+                realtimeData: { type: boolean, default: true }
+                language: { type: string, default: English }
+                depth: { type: integer, enum: [1, 3, 5] }
+                analysts: { type: array, items: { type: string } }
+      responses:
+        '201':
+          description: '{ jobs: [PublicAnalysisJob], creditCost, totalCreditCost, remainingCredits }.'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '402': { description: Insufficient credits for the batch. }
+        '404': { description: Portfolio not found. }
+        '422': { description: Monetary valuation out of range. }
+  /api/paper/trades:
+    post:
+      tags: [paper]
+      summary: "Manual simulated trade (Idempotency-Key supported)"
+      operationId: createTrade
+      parameters:
+        - { name: Idempotency-Key, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: 'manualTradeSchema (core).' }
+      responses:
+        '201':
+          description: "Trade result."
+        '400':
+          description: 'Invalid input, or a domain error. A malformed body maps to 400 `{ error: Trade failed. }` (whole-handler try/catch).'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/paper/watchlist:
+    post:
+      tags: [paper]
+      summary: "Add/update a watchlist item (upsert)"
+      operationId: addWatchlistItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ticker]
+              properties:
+                ticker: { type: string, minLength: 1, maxLength: 40 }
+                market: { type: string }
+                name: { type: string }
+      responses:
+        '201':
+          description: '{ item }.'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      tags: [paper]
+      summary: "Remove (deactivate) a watchlist item"
+      operationId: removeWatchlistItem
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: '{ item } (isActive=false).'
+        '400': { description: '{ error: Invalid watchlist item. }' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/paper/decisions/{id}/execute:
+    post:
+      tags: [paper]
+      summary: "Execute a saved decision"
+      operationId: executeDecision
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: "Execution result."
+        '400':
+          description: 'Invalid decision id, or a domain error (400 `{ error: Execution failed. }`).'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/stripe/checkout:
+    get:
+      tags: [stripe]
+      summary: "Stripe checkout landing (public redirect — D-02)"
+      description: "Public browser-redirect landing. Degrades to a redirect (never a crash) when Stripe is unconfigured."
+      operationId: stripeCheckoutGet
+      security: []
+      parameters:
+        - { name: session_id, in: query, required: false, schema: { type: string } }
+      responses:
+        '303':
+          description: "Redirect to /dashboard/analysis?credits=added or /pricing?checkout=error."
+    post:
+      tags: [stripe]
+      summary: "Create a checkout session"
+      operationId: stripeCheckoutPost
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { packId: { type: string } }
+      responses:
+        '200':
+          description: '{ url }.'
+        '400': { description: Checkout unavailable (unknown pack / unconfigured with a session). }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503':
+          description: "Payments not configured — `{ error: 'Payments are not configured.' }`."
+  /api/stripe/webhook:
+    post:
+      tags: [stripe]
+      summary: "Stripe webhook (signature verified)"
+      operationId: stripeWebhook
+      security: []
+      parameters:
+        - { name: stripe-signature, in: header, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: '{ received: true }.'
+        '400': { description: Signature verification failed. }
+        '503': { description: Payments not configured. }
+  /api/admin/overview:
+    get:
+      tags: [admin]
+      summary: "Admin dashboard overview"
+      operationId: adminOverview
+      responses:
+        '200':
+          description: '{ userCount, activeUserCount, accountCount (additive), jobStatusRows, creditRows, recentFailures, recentAuditLogs }.'
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/users:
+    get:
+      tags: [admin]
+      summary: "User list"
+      operationId: adminUsers
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: '{ rows: [...] } (max 100).'
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/accounts:
+    get:
+      tags: [admin]
+      summary: "Account/credits list"
+      operationId: adminAccounts
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: '{ rows: [...] } (max 100).'
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/jobs:
+    get:
+      tags: [admin]
+      summary: "Job list (status/q/cursor filters)"
+      operationId: adminJobs
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [all, queued, running, complete, failed], default: all } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: before, in: query, schema: { type: string }, description: 'Invalid cursor is ignored (not 400).' }
+      responses:
+        '200':
+          description: '{ rows: [...], nextCursor } (page size 50).'
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/jobs/activity:
+    get:
+      tags: [admin]
+      summary: "Job activity aggregate"
+      operationId: adminJobsActivity
+      responses:
+        '200':
+          description: '{ total, updated_at, active }.'
+          headers: { cache-control: { schema: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/jobs/{id}:
+    get:
+      tags: [admin]
+      summary: "Job detail (job + cost + paperCost + reports)"
+      operationId: adminJobDetail
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: '{ job, cost, paperCost, reports }.'
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Invalid or missing id (404, not 400). }
+  /api/admin/jobs/{id}/details:
+    get:
+      tags: [admin]
+      summary: "Job execution details (model calls) or a single report"
+      operationId: adminJobDetails
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: report, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: '{ calls, paperCalls } or `{ report }`.'
+          headers: { cache-control: { schema: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/admin/jobs/retry:
+    post:
+      tags: [admin]
+      summary: "Retry a failed job — form-style"
+      operationId: adminRetryJob
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [jobId]
+              properties: { jobId: { type: integer } }
+      responses:
+        '200':
+          description: 'Success `{ success }` or business failure `{ error }` (D-04); unexpected → 500.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/jobs/cancel:
+    post:
+      tags: [admin]
+      summary: "Cancel a queued/running job — form-style"
+      operationId: adminCancelJob
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [jobId]
+              properties: { jobId: { type: integer } }
+      responses:
+        '200':
+          description: 'Success `{ success }` or `{ error }` (D-04); unexpected → 500.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/models:
+    get:
+      tags: [admin]
+      summary: "Model config list (apiKey masked)"
+      operationId: adminModels
+      responses:
+        '200':
+          description: '{ configs: [...] } (apiKey undefined, apiKeyMasked present).'
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/model-configs:
+    post:
+      tags: [admin]
+      summary: "Create model config — form-style (probes the model before saving)"
+      operationId: adminCreateModelConfig
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, description: 'name/provider/baseUrl/apiKey/modelName/modelOptions/prices/flags.' }
+      responses:
+        '200':
+          description: 'Validation/business failure → 200 + `{ error }` (safeParse path, D-04); success `{ success }`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [admin]
+      summary: "Update model config — form-style"
+      operationId: adminUpdateModelConfig
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, description: 'configId + fields.' }
+      responses:
+        '200':
+          description: 'Success `{ success }`; validation failure → 500 (`.parse` path); business → `{ error }`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [admin]
+      summary: "Retire a model config — form-style"
+      operationId: adminDeleteModelConfig
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [configId]
+              properties: { configId: { type: integer } }
+      responses:
+        '200':
+          description: 'Success `{ success }` or `{ error }` (e.g. active jobs reference it); unexpected → 500.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/model-configs/availability:
+    patch:
+      tags: [admin]
+      summary: "Restore model availability (re-probe) — form-style"
+      operationId: adminRestoreModelAvailability
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [configId]
+              properties: { configId: { type: integer } }
+      responses:
+        '200':
+          description: 'Success `{ success }` or `{ error }`; unexpected → 500.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/pricing:
+    get:
+      tags: [admin]
+      summary: "Analysis pricing list"
+      operationId: adminPricingGet
+      responses:
+        '200':
+          description: '{ rows: [...] }.'
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [admin]
+      summary: "Update analysis pricing — form-style"
+      operationId: adminPricingPut
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [depth1, depth3, depth5]
+              properties:
+                depth1: { type: integer, minimum: 1, maximum: 1000 }
+                depth3: { type: integer, minimum: 1, maximum: 1000 }
+                depth5: { type: integer, minimum: 1, maximum: 1000 }
+      responses:
+        '200':
+          description: 'Success `{ success }`; validation failure → 500 (`.parse` path).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/system:
+    get:
+      tags: [admin]
+      summary: "System info (job status, running jobs, service health, concurrency)"
+      operationId: adminSystem
+      responses:
+        '200':
+          description: '{ jobStatusRows, recentRunningJobs, serviceStatuses, concurrencySettings, apiPort, webPort }.'
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/system/concurrency:
+    put:
+      tags: [admin]
+      summary: "Update analysis concurrency settings — form-style"
+      operationId: adminUpdateConcurrency
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [systemConcurrency, userConcurrency]
+              properties:
+                systemConcurrency: { type: integer, minimum: 1, maximum: 1000 }
+                userConcurrency: { type: integer, minimum: 1, maximum: 1000 }
+      responses:
+        '200':
+          description: 'Success `{ success }`; validation failure → 500.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/users/status:
+    patch:
+      tags: [admin]
+      summary: "Enable/disable a user — form-style"
+      operationId: adminSetUserStatus
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [userId, status]
+              properties:
+                userId: { type: integer }
+                status: { type: string, enum: [active, disabled] }
+      responses:
+        '200':
+          description: 'Success `{ success }` or `{ error }` (self-disable, super-admin target); unexpected → 500.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/users/role:
+    patch:
+      tags: [admin]
+      summary: "Change a user's role — form-style (super_admin only)"
+      operationId: adminSetUserRole
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [userId, role]
+              properties:
+                userId: { type: integer }
+                role: { type: string, enum: [member, admin, super_admin] }
+      responses:
+        '200':
+          description: 'Success `{ success }` or `{ error }` (last-super-admin guard); unexpected → 500.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: "Anonymous or non-super_admin (super-only endpoint)."
+  /api/admin/accounts/credits:
+    post:
+      tags: [admin]
+      summary: "Adjust a user's credits — form-style"
+      operationId: adminAdjustCredits
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [userId, amount]
+              properties:
+                userId: { type: integer }
+                amount: { type: integer, minimum: -100000, maximum: 100000 }
+                note: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: 'Success `{ success }` or `{ error }`; unexpected → 500.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403': { $ref: '#/components/responses/Forbidden' }

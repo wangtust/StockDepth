@@ -15,7 +15,26 @@ import { fetchWithBackoff } from './request';
 import { eq, sql, desc } from 'drizzle-orm';
 import { getAnalysisConcurrencySettings } from '@core/analysis/concurrency-settings';
 import { db } from '@core/db/drizzle';
-import { analysisJobs, analysisReports, analysisDecisions, analysisModelCalls, llmModelConfigs, analysisJobResumptions } from '@core/db/schema';
+import { analysisJobs, analysisReports, analysisDecisions, analysisModelCalls, analysisJobResumptions } from '@core/db/schema';
+import { assertStartupEnv, positiveIntegerFromEnv } from './runtime/config';
+import { createLogger } from './runtime/logger';
+import { createMetrics } from './runtime/metrics';
+import { startHeartbeat, leaseHeartbeatIntervalMs } from './runtime/heartbeat';
+import { createShutdownCoordinator } from './runtime/shutdown';
+import { sleep } from './runtime/backoff';
+
+const logger = createLogger('analysis');
+const metrics = createMetrics();
+// SIGTERM/SIGINT: stop claiming new jobs; in-flight jobs keep their leases
+// renewing until they finish, then the process exits within the grace window.
+// Jobs still running at grace expiry keep their leases to expire and are
+// re-admitted through the normal recovery path (same as a crash).
+const shutdown = createShutdownCoordinator({ worker: 'analysis', logger });
+
+assertStartupEnv([
+  { variable: 'POSTGRES_URL', message: 'POSTGRES_URL is required', ok: Boolean(process.env.POSTGRES_URL) },
+  { message: `analysis lease must be >= 3000ms (resolved ${analysisLeaseMs}ms)`, ok: analysisLeaseMs >= 3000 },
+]);
 
 type ClaimedJob = typeof analysisJobs.$inferSelect;
 
@@ -72,11 +91,6 @@ const minAvailableMemoryMb = positiveIntegerFromEnv('ANALYSIS_WORKER_MIN_AVAILAB
 let cachedRuntimeConfig: Awaited<ReturnType<typeof readRuntimeConfig>> | null = null;
 let configReadAt = 0;
 
-function positiveIntegerFromEnv(name: string, fallback: number) {
-  const value = Number(process.env[name] || fallback);
-  return Number.isFinite(value) && value >= 1 ? Math.floor(value) : fallback;
-}
-
 async function readRuntimeConfig() {
   const settings = await getAnalysisConcurrencySettings();
 
@@ -108,10 +122,6 @@ function authHeader(): Record<string, string> {
   return { Authorization: `Basic ${token}` };
 }
 
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 const pidMatchesRun = isAnalysisRunner;
 
 async function terminateExternalRun(job: ClaimedJob) {
@@ -135,10 +145,10 @@ async function terminateExternalRun(job: ClaimedJob) {
     } catch {
       // Process exited after SIGTERM.
     }
-    console.log(`Terminated external StockDepth run for analysis job #${job.id}`);
+    logger.info('external_run_terminated', { jobId: job.id });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error(`Failed to terminate external run for analysis job #${job.id}: ${message}`);
+    logger.error('external_run_terminate_failed', { jobId: job.id, error: message });
   }
 }
 
@@ -328,7 +338,7 @@ function progressSignature(run: StockDepthRun) {
 }
 
 async function finishJob(job: ClaimedJob, status: 'complete' | 'failed', errorMessage?: string) {
-  await db
+  const [updated] = await db
     .update(analysisJobs)
     .set({
       status,
@@ -337,7 +347,12 @@ async function finishJob(job: ClaimedJob, status: 'complete' | 'failed', errorMe
       workerOwner: null, workerLeaseUntil: null,
       updatedAt: new Date()
     })
-    .where(ownedAnalysis(job));
+    .where(ownedAnalysis(job))
+    .returning({ id: analysisJobs.id });
+  // Worker-local observability counter; count only applied transitions so a
+  // fenced (ownership-lost) finish does not inflate the metric. The database
+  // row stays the source of truth.
+  if (updated) metrics.inc(status === 'complete' ? 'completed' : 'failed');
 }
 
 function mockReports(job: ClaimedJob): StockDepthReport[] {
@@ -365,9 +380,9 @@ function mockReports(job: ClaimedJob): StockDepthReport[] {
 }
 
 async function processMockJob(job: ClaimedJob) {
-  console.log(JSON.stringify({ event: 'mock_execution_start', jobId: job.id }));
+  logger.info('mock_execution_start', { jobId: job.id });
   await sleep(positiveIntegerFromEnv('ANALYSIS_WORKER_MOCK_DELAY_MS', 1));
-  console.log(`Mock-completing analysis job #${job.id}: ${job.ticker} ${job.tradeDate}`);
+  logger.info('mock_job_completing', { jobId: job.id, ticker: job.ticker, tradeDate: job.tradeDate });
   await db
     .update(analysisJobs)
     .set({
@@ -379,8 +394,7 @@ async function processMockJob(job: ClaimedJob) {
     .where(ownedAnalysis(job));
   await saveReports(job, mockReports(job));
   await finishJob(job, 'complete');
-  console.log(`Mock completed analysis job #${job.id}`);
-  console.log(JSON.stringify({ event: 'mock_execution_end', jobId: job.id }));
+  logger.info('mock_execution_end', { jobId: job.id });
 }
 
 async function retryUnavailableModels(job: ClaimedJob) {
@@ -394,15 +408,13 @@ async function retryUnavailableModels(job: ClaimedJob) {
     await db.update(analysisJobs).set({externalStatus:'model-unavailable',externalPid:null}).where(ownedAnalysis(job));
     throw new Error(result.error);
   }
-  console.log(`Analysis job #${job.id}: unavailable model replaced; queued checkpoint retry`);
+  logger.info('analysis_model_replaced', { jobId: job.id });
   return true;
 }
 
 export async function processJob(job: ClaimedJob, options: { startRun?: boolean } = {}) {
   const startRun = options.startRun ?? true;
-  console.log(
-    `${startRun ? 'Starting' : 'Monitoring'} analysis job #${job.id}: ${job.ticker} ${job.tradeDate}`
-  );
+  logger.info(startRun ? 'analysis_job_starting' : 'analysis_job_monitoring', { jobId: job.id, ticker: job.ticker, tradeDate: job.tradeDate });
   if (mockMode) {
     await processMockJob(job);
     return;
@@ -461,13 +473,13 @@ export async function processJob(job: ClaimedJob, options: { startRun?: boolean 
         hasFinalDecisionReport(reports)))
     ) {
       await finishJob(job, 'complete');
-      console.log(`Completed analysis job #${job.id}`);
+      logger.info('analysis_job_completed', { jobId: job.id });
       return;
     }
 
     if (run.status === 'failed' && run.reportsConsistent) {
       await finishJob(job, 'failed', run.runner_log?.slice(-4000) || 'StockDepth failed');
-      console.log(`Failed analysis job #${job.id}`);
+      logger.info('analysis_job_failed', { jobId: job.id });
       return;
     }
 
@@ -514,13 +526,14 @@ export async function processJob(job: ClaimedJob, options: { startRun?: boolean 
 }
 
 async function runClaimedJob(job: ClaimedJob, options: { startRun?: boolean } = {}) {
-  let lost = false, renewing = false;
-  const heartbeat = setInterval(async () => {
-    if (renewing) return;
-    renewing = true;
-    try { await renewAnalysis(job); } catch { lost = true; }
-    finally { renewing = false; }
-  }, Math.floor(analysisLeaseMs / 3));
+  let lost = false;
+  const heartbeat = startHeartbeat({
+    intervalMs: leaseHeartbeatIntervalMs(analysisLeaseMs),
+    renew: () => renewAnalysis(job),
+    // Ownership loss stays silent here: runIsolatedTask reports it through the
+    // ownership-changed branch below.
+    onLost: () => { lost = true; },
+  });
   await runIsolatedTask({
     run: async () => {
       if (lost) throw new LostOwnershipError();
@@ -528,33 +541,35 @@ async function runClaimedJob(job: ClaimedJob, options: { startRun?: boolean } = 
     },
     onError: async (error) => {
       if (lost || error instanceof LostOwnershipError) {
-        console.log(`Stopped monitoring analysis job #${job.id}: ownership changed`);
+        logger.info('analysis_job_ownership_lost', { jobId: job.id });
       } else {
         const message = workerErrorMessage(error);
         await finishJob(job, 'failed', message);
-        console.error(`Analysis job #${job.id} failed: ${message}`);
+        logger.error('analysis_job_failed', { jobId: job.id, error: message });
       }
     },
     cleanup: async () => {
-      clearInterval(heartbeat);
+      heartbeat.stop();
       await db.update(analysisJobs).set({ workerOwner: null, workerLeaseUntil: null }).where(ownedAnalysis(job));
     },
-    log: (stage, error) => console.error(`Analysis job #${job.id} ${stage} failed: ${workerErrorMessage(error)}`),
+    log: (stage, error) => logger.error('analysis_job_stage_failed', { jobId: job.id, stage, error: workerErrorMessage(error) }),
   });
 }
 
 async function main() {
   const runtimeConfig = await loadWorkerRuntimeConfig();
-  console.log(
-    `Analysis worker started${mockMode ? ' in mock mode' : ''} with concurrency ${runtimeConfig.workerConcurrency}, user concurrency ${runtimeConfig.userConcurrency || 'unlimited'}`
-  );
+  logger.info('analysis_worker_started', {
+    mockMode,
+    concurrency: runtimeConfig.workerConcurrency,
+    userConcurrency: runtimeConfig.userConcurrency || 'unlimited',
+  });
   const activeJobs = new Set<Promise<void>>();
   let lastMetricsAt = 0;
   let nextRetryCheckAt = 0;
 
   function trackJob(job: ClaimedJob, options: { startRun?: boolean } = {}) {
     if (job.externalPid) void resourceMonitor.track(job.externalPid).catch(error => {
-      console.error(`Analysis job #${job.id} resource tracking failed: ${workerErrorMessage(error)}`);
+      logger.error('analysis_job_resource_tracking_failed', { jobId: job.id, error: workerErrorMessage(error) });
     });
     const task = runClaimedJob(job, options).finally(() => {
       activeJobs.delete(task);
@@ -562,14 +577,21 @@ async function main() {
     activeJobs.add(task);
   }
 
-  while (true) {
+  while (!shutdown.isShuttingDown()) {
     try {
       if (Date.now() >= nextRetryCheckAt) {
         try {
           const result = await retryRecentFailedAnalysisJobs();
-          if (result) console.log(JSON.stringify(result));
+          if (result) {
+            const { event, queued, skipped, ...fields } = result;
+            // Scheduled continuations count as retries; jobs the sweep declined
+            // (unreadable pins, unavailable models) count as skipped.
+            metrics.inc('retried', queued);
+            metrics.inc('skipped', skipped);
+            logger.info(event, { ...fields, queued, skipped });
+          }
         } catch (error) {
-          console.error('Scheduled analysis retry failed:', error instanceof Error ? error.name : 'Error');
+          logger.error('analysis_retry_tick_failed', { name: error instanceof Error ? error.name : 'Error' });
         }
         nextRetryCheckAt = Date.now() + 60000;
       }
@@ -579,8 +601,9 @@ async function main() {
         const [queue] = await db.execute(sql`select count(*)::int as queued,
           coalesce(extract(epoch from now() at time zone 'UTC' - min(created_at)), 0)::int as oldest_wait_seconds
           from analysis_jobs where status = 'queued'`);
-        console.log(JSON.stringify({ event: 'worker_metrics', active: activeJobs.size,
-          concurrency: currentConfig.workerConcurrency, userConcurrency: currentConfig.userConcurrency, ...memory, ...queue }));
+        logger.info('worker_metrics', { active: activeJobs.size,
+          concurrency: currentConfig.workerConcurrency, userConcurrency: currentConfig.userConcurrency, ...memory, ...queue,
+          metrics: metrics.snapshot() });
         lastMetricsAt = Date.now();
       }
       if (memory.availableMb < minAvailableMemoryMb) {
@@ -588,12 +611,13 @@ async function main() {
         continue;
       }
 
-      while (activeJobs.size < currentConfig.workerConcurrency) {
+      while (activeJobs.size < currentConfig.workerConcurrency && !shutdown.isShuttingDown()) {
         const recovered = await claimAnalysis(currentConfig, true);
         const job = recovered || await claimAnalysis(currentConfig);
         if (!job) {
           break;
         }
+        metrics.inc('claimed');
 
         trackJob(job, { startRun: recovered ? shouldRestartRecoveredJob(job) : true });
       }
@@ -605,13 +629,22 @@ async function main() {
 
       await sleep(pollIntervalMs);
     } catch (error) {
-      console.error(`Analysis worker polling failed: ${workerErrorMessage(error)}`);
+      logger.error('analysis_worker_polling_failed', { error: workerErrorMessage(error) });
       await sleep(pollIntervalMs);
     }
   }
+
+  // Shutdown: in-flight jobs keep renewing their leases while we wait for them
+  // (bounded by the grace window); anything still running at expiry exits and
+  // its lease expires for the normal recovery path to re-admit.
+  await shutdown.exitWhenIdle(() => Promise.allSettled(Array.from(activeJobs)).then(() => undefined));
 }
 
 if (basename(process.argv[1] || '') === 'analysis-worker.ts') main().catch((error) => {
-  console.error('Analysis worker stopped:', error instanceof Error ? `${error.name}: ${error.message}\n${error.stack}` : String(error));
+  logger.error('analysis_worker_stopped', {
+    name: error instanceof Error ? error.name : 'Error',
+    message: error instanceof Error ? error.message : String(error),
+    stack: error instanceof Error ? error.stack : undefined,
+  });
   process.exit(1);
 });

@@ -6,8 +6,8 @@ import { basename } from 'node:path';
 import { claimPaperRun, assertPaperOwner, ownedPaper, renewPaper, expireSubmittedRuns, paperLeaseMs } from './paper-ownership';
 import { LostOwnershipError } from './analysis-ownership';
 import { readModelConfig } from '@core/security/model-key';
-import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
-import { db } from '@core/db/drizzle';
+import { and, eq, isNull } from 'drizzle-orm';
+import { client, db } from '@core/db/drizzle';
 import {
   analysisJobs,
   analysisReports,
@@ -22,6 +22,12 @@ import {
 import { centsFromDecimal } from '@core/paper/amount';
 import { paperMarketContext } from '@core/paper/market-context';
 import { executePaperDecision } from '@core/paper/execution';
+import { assertStartupEnv, booleanFlagFromEnv, positiveIntegerFromEnv } from './runtime/config';
+import { createLogger } from './runtime/logger';
+import { createMetrics } from './runtime/metrics';
+import { startHeartbeat, leaseHeartbeatIntervalMs } from './runtime/heartbeat';
+import { createShutdownCoordinator } from './runtime/shutdown';
+import { sleep } from './runtime/backoff';
 
 type ClaimedRun = typeof paperAnalysisRuns.$inferSelect & {
   analysisJob: typeof analysisJobs.$inferSelect;
@@ -41,22 +47,50 @@ type DecisionJson = {
   risk_notes?: string;
 };
 
+// Provider response shapes differ (openai/anthropic/google); decode once, typed.
+type ProviderResponse = {
+  error?: { message?: string } | string;
+  choices?: Array<{ message?: { content?: string } }>;
+  content?: Array<{ type?: string; text?: string }>;
+  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  usage?: DecisionUsage;
+  usageMetadata?: DecisionUsage;
+};
+
+type UsageDetails = { cached_tokens?: number; cache_read?: number; cache_creation?: unknown };
+type DecisionUsage = {
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  input_tokens?: number;
+  output_tokens?: number;
+  promptTokenCount?: number;
+  candidatesTokenCount?: number;
+  cachedContentTokenCount?: number;
+  cache_read_input_tokens?: number;
+  cache_creation_input_tokens?: number;
+  prompt_cache_hit_tokens?: number;
+  prompt_tokens_details?: UsageDetails;
+  input_tokens_details?: UsageDetails;
+};
+
+export type DecisionOutcome = 'completed' | 'skipped' | 'failed';
+
+const logger = createLogger('paper');
+const metrics = createMetrics();
+const shutdown = createShutdownCoordinator({ worker: 'paper', logger });
+
 const pollIntervalMs = positiveIntegerFromEnv('PAPER_TRADER_WORKER_POLL_MS', 10000);
 const maxReportsChars = positiveIntegerFromEnv('PAPER_TRADER_MAX_REPORT_CHARS', 18000);
 const modelTimeoutMs = positiveIntegerFromEnv('PAPER_TRADER_MODEL_TIMEOUT_MS', 60000);
-const forceAutoExecute = process.env.PAPER_TRADER_AUTO_EXECUTE === 'true';
+const forceAutoExecute = booleanFlagFromEnv('PAPER_TRADER_AUTO_EXECUTE');
 const maxPositionBps = positiveIntegerFromEnv('PAPER_TRADER_MAX_POSITION_BPS', 2000);
 const maxTradeBps = positiveIntegerFromEnv('PAPER_TRADER_MAX_TRADE_BPS', 1000);
 const minConfidenceBps = positiveIntegerFromEnv('PAPER_TRADER_MIN_CONFIDENCE_BPS', 6000);
 
-function positiveIntegerFromEnv(name: string, fallback: number) {
-  const value = Number(process.env[name] || fallback);
-  return Number.isFinite(value) && value >= 1 ? Math.floor(value) : fallback;
-}
-
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+assertStartupEnv([
+  { variable: 'POSTGRES_URL', message: 'POSTGRES_URL is required', ok: Boolean(process.env.POSTGRES_URL) },
+  { message: `paper lease must be >= 3000ms (resolved ${paperLeaseMs}ms)`, ok: paperLeaseMs >= 3000 },
+]);
 
 async function getDefaultModelConfig() {
   const [config] = await loadModelConfigs(db,and(eq(llmModelConfigs.isActive,true),isNull(llmModelConfigs.retiredAt),isNull(llmModelConfigs.unavailableReason)),{limit:1});
@@ -197,31 +231,35 @@ export async function callDecisionModel(modelConfig: ModelConfig, prompt: string
     signal: AbortSignal.timeout(modelTimeoutMs)
   });
 
-  const payload = await response.json();
+  const payload = await response.json() as ProviderResponse;
   if (!response.ok || payload.error) {
-    const detail = String(payload.error?.message || payload.error || `Decision model failed: ${response.status}`)
+    const errorPayload = payload.error;
+    const errorMessage = typeof errorPayload === 'string' ? errorPayload : errorPayload?.message;
+    const detail = String(errorMessage || errorPayload || `Decision model failed: ${response.status}`)
       .split(modelConfig.apiKey).join('[redacted]');
     if (isQuotaExhausted(JSON.stringify(payload.error))) await markModelQuotaUnavailable(modelConfig);
     throw new Error(detail);
   }
 
-  const content = payload.choices?.[0]?.message?.content ?? payload.content?.find((item: any) => item.type === 'text')?.text ?? payload.candidates?.[0]?.content?.parts?.map((item: any) => item.text || '').join('');
+  const content = payload.choices?.[0]?.message?.content ?? payload.content?.find((item) => item.type === 'text')?.text ?? payload.candidates?.[0]?.content?.parts?.map((item) => item.text || '').join('');
   if (!content || typeof content !== 'string') {
     throw new Error('Decision model returned no content');
   }
   return { content, usage: payload.usage || payload.usageMetadata || {} };
 }
 
-function paperCost(usage: any, config: ModelConfig) {
+function paperCost(usage: DecisionUsage, config: ModelConfig) {
   const input = usage.prompt_tokens ?? (usage.input_tokens == null ? null : Number(usage.input_tokens) + Number(usage.cache_read_input_tokens || 0) + Number(usage.cache_creation_input_tokens || 0)) ?? usage.promptTokenCount ?? null;
   const output = usage.completion_tokens ?? usage.output_tokens ?? usage.candidatesTokenCount ?? null;
   const details = usage.prompt_tokens_details || usage.input_tokens_details || {};
   const cached = usage.prompt_cache_hit_tokens ?? usage.cache_read_input_tokens ?? details.cached_tokens ?? details.cache_read ?? usage.cachedContentTokenCount ?? null;
   const prices = config.inputPrice != null && config.cachePrice != null && config.outputPrice != null
     ? { currency: config.priceCurrency ?? 'CNY', unit: 'million_tokens', unit_tokens:config.priceUnitTokens ?? 1000000, input: config.inputPrice, cache: config.cachePrice, output: config.outputPrice } : null;
-  if (!prices || !Number.isSafeInteger(input) || !Number.isSafeInteger(output) ||
+  // Explicit null guards mirror the isSafeInteger checks below (null is never
+  // safe) and keep the narrowed types for the exact BigInt arithmetic.
+  if (!prices || input == null || output == null || !Number.isSafeInteger(input) || !Number.isSafeInteger(output) ||
       (cached != null && (!Number.isSafeInteger(cached) || cached < 0 || cached > input)) ||
-      usage.cache_creation_input_tokens || (usage.input_tokens_details || {}).cache_creation) {
+      usage.cache_creation_input_tokens || usage.input_tokens_details?.cache_creation) {
     return { input, output, cached, prices, cost: null, complete: false };
   }
   const micros = (value: string) => {
@@ -310,7 +348,7 @@ async function saveDecision({
   });
 }
 
-export async function processRun(run: ClaimedRun, modelConfig: ModelConfig) {
+export async function processRun(run: ClaimedRun, modelConfig: ModelConfig): Promise<DecisionOutcome> {
   // Pin at the explicit claim boundary, before any model submission. A recovery
   // must use the existing pin even when the default identity has since changed.
   modelConfig = await db.transaction(async tx => {
@@ -347,7 +385,7 @@ export async function processRun(run: ClaimedRun, modelConfig: ModelConfig) {
       status: 'failed',
       errorMessage: 'Portfolio not found.'
     });
-    return;
+    return 'failed';
   }
 
   if (!reports.length) {
@@ -359,7 +397,7 @@ export async function processRun(run: ClaimedRun, modelConfig: ModelConfig) {
       status: 'failed',
       errorMessage: 'No reports were saved for this analysis job.'
     });
-    return;
+    return 'failed';
   }
 
   const prompt = await buildPrompt({
@@ -438,9 +476,8 @@ export async function processRun(run: ClaimedRun, modelConfig: ModelConfig) {
     });
   }
 
-  console.log(
-    `Created paper decision for run #${run.id} (${run.ticker}): ${decision.action}, confidence ${decision.confidence}`
-  );
+  logger.info('paper_decision_created', { runId: run.id, ticker: run.ticker, action: decision.action, confidence: decision.confidence, status });
+  return status === 'skipped' ? 'skipped' : 'completed';
 }
 
 function fallbackDecision(reason: string): Required<DecisionJson> {
@@ -456,38 +493,47 @@ function fallbackDecision(reason: string): Required<DecisionJson> {
 }
 
 async function main() {
-  console.log(
-    `Paper trader worker started with forceAutoExecute=${forceAutoExecute}, minConfidence=${minConfidenceBps / 100}%`
-  );
+  logger.info('paper_worker_started', {
+    forceAutoExecute, minConfidencePct: minConfidenceBps / 100, pollIntervalMs, modelTimeoutMs,
+    maxReportsChars, maxPositionBps, maxTradeBps, leaseMs: paperLeaseMs,
+  });
 
-  while (true) {
+  // Shutdown stops new claims; an in-flight run finishes (its heartbeat keeps
+  // the lease alive) before the loop exits — historical single-run semantics.
+  while (!shutdown.isShuttingDown()) {
     await expireSubmittedRuns();
     const run = await claimNextRun();
     if (!run) {
       await sleep(pollIntervalMs);
       continue;
     }
+    metrics.inc('claimed');
     const modelConfig = run.traderModelVersionId
       ? readModelConfig(await readModelVersion(db,run.traderModelVersionId))
       : await getDefaultModelConfig();
     if (!modelConfig) {
+      metrics.inc('failed');
       await saveDecision({run,decision:fallbackDecision('No active model config available.'),raw:'{}',status:'failed',errorMessage:'No active model config available.'});
       continue;
     }
 
-    let renewing = false;
-    const heartbeat = setInterval(async () => {
-      if (renewing) return;
-      renewing = true;
-      try { await renewPaper(run); } catch { /* Fenced on the next write. */ }
-      finally { renewing = false; }
-    }, Math.floor(paperLeaseMs / 3));
+    const heartbeat = startHeartbeat({
+      intervalMs: leaseHeartbeatIntervalMs(paperLeaseMs),
+      renew: () => renewPaper(run),
+      // Renewal failures stay silent by design: the next owned write is fenced.
+      onLost: () => logger.debug('paper_lease_renew_failed', { runId: run.id }),
+      logger,
+      event: 'paper_lease_renew_failed',
+      fields: { runId: run.id },
+    });
     try {
-      await processRun(run, modelConfig);
+      const outcome = await processRun(run, modelConfig);
+      metrics.inc(outcome === 'failed' ? 'failed' : outcome === 'skipped' ? 'skipped' : 'completed');
     } catch (error) {
       if (error instanceof LostOwnershipError) continue;
       const message = (error instanceof Error ? error.message : String(error)).split(modelConfig.apiKey).join('[redacted]');
-      console.error(`Paper decision for run #${run.id} failed: ${message}`);
+      logger.error('paper_decision_failed', { runId: run.id, error: message });
+      metrics.inc('failed');
       const decision = fallbackDecision(message);
       await saveDecision({
         run,
@@ -497,12 +543,16 @@ async function main() {
         errorMessage: message.slice(0, 4000)
       });
     } finally {
-      clearInterval(heartbeat);
+      heartbeat.stop();
     }
   }
 }
 
-if (basename(process.argv[1] || '') === 'paper-trader-worker.ts') main().catch((error) => {
-  console.error('Paper worker stopped:', error instanceof Error ? error.name : 'Error');
-  process.exit(1);
-});
+if (basename(process.argv[1] || '') === 'paper-trader-worker.ts') {
+  main()
+    .catch((error) => {
+      logger.error('paper_worker_stopped', { name: error instanceof Error ? error.name : 'Error' });
+      process.exit(1);
+    })
+    .finally(() => client.end());
+}

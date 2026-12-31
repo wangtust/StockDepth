@@ -48,6 +48,12 @@ class AzureOpenAIClient(BaseLLMClient):
             if key in self.kwargs:
                 llm_kwargs[key] = self.kwargs[key]
 
+        # Fallback deadline for direct construction (e.g. CLI): an explicit
+        # None disables the SDK default. The runner path always supplies an
+        # explicit timeout, where this is a no-op. "timeout" is the field
+        # alias for request_timeout.
+        llm_kwargs.setdefault("timeout", 600)
+
         for key, value in provider_runtime_options('azure', llm_kwargs.get('base_url') or self.base_url,
                 self.kwargs.get('requests_per_minute'), self.kwargs.get('rate_limit_scope')).items():
             llm_kwargs.setdefault(key, value)

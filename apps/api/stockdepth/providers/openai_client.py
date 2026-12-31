@@ -242,12 +242,16 @@ class OpenAIClient(BaseLLMClient):
         if self.provider == "openai":
             llm_kwargs["use_responses_api"] = True
 
+        # LangChain otherwise passes timeout=None, disabling the SDK's
+        # timeout and allowing a silent upstream hang to last indefinitely.
+        # ("timeout" is the field alias for request_timeout.) The runner path
+        # always supplies an explicit timeout, so this mainly bounds direct
+        # construction (CLI, probes without their own timeout).
+        llm_kwargs.setdefault("timeout", 600)
+
         # Provider-specific quirks live in their own subclasses so the
         # base NormalizedChatOpenAI stays free of provider branches.
         if self.provider == "openai-compatible":
-            # LangChain otherwise passes timeout=None, disabling the SDK's
-            # timeout and allowing a silent upstream hang to last indefinitely.
-            llm_kwargs.setdefault("timeout", 600)
             llm_kwargs.setdefault("max_retries", 1)
 
         if self.provider == "deepseek":

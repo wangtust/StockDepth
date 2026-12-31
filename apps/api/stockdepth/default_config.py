@@ -39,7 +39,13 @@ def _apply_env_overrides(config: dict) -> dict:
         raw = os.environ.get(env_var)
         if raw is None or raw == "":
             continue
-        config[key] = _coerce(raw, config.get(key))
+        try:
+            config[key] = _coerce(raw, config.get(key))
+        except ValueError:
+            # Name the offending variable: a bare int() traceback does not.
+            raise ValueError(
+                f"{env_var}={raw!r} is not a valid value for config key '{key}'"
+            ) from None
     return config
 
 

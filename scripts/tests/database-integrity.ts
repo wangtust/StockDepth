@@ -26,8 +26,8 @@ async function main() {
   for(let i=0;i<2;i++) {const result=spawnSync(process.execPath,[root+'/scripts/initialize-database.cjs'],{cwd:root,env:{...process.env,POSTGRES_URL:fresh.url.toString(),STOCKDEPTH_ADMIN_EMAIL:'',STOCKDEPTH_ADMIN_PASSWORD:''},encoding:'utf8'});assert.equal(result.status,0,'real initializer must create/upgrade safely');}
   await validated(fresh.sql);
   for(const table of ['users','analysis_jobs','analysis_reports','analysis_model_calls','credit_transactions','paper_trades'])assert.equal(Number((await fresh.sql.unsafe(`select count(*) from "${table}"`))[0].count),0,'business table is empty: '+table);
-  const schemaSource=await readFile(root+'/packages/core/src/db/schema.ts','utf8');
-  const expectedTables=[...schemaSource.matchAll(/pgTable\(\s*['"]([^'"]+)['"]/g)].map(match=>match[1]).sort();
+  const {collectSchemaTableNames}=(await import('../lib/schema-tables.cjs'));
+  const expectedTables=collectSchemaTableNames(root+'/packages/core/src/db').sort();
   const actualTables=(await fresh.sql`select tablename from pg_tables where schemaname='public'`).map(row=>row.tablename).sort();
   assert.deepEqual(actualTables,expectedTables,'fresh initialization includes every declared application table');
   const columns=await fresh.sql`select is_nullable from information_schema.columns where table_name='credit_transactions' and column_name='user_id'`;assert.equal(columns[0].is_nullable,'NO');

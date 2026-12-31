@@ -1,6 +1,5 @@
 // Run checked-in schema changes before starting any application process.
 const path = require('node:path');
-const fs = require('node:fs');
 const root = path.resolve(__dirname, '..');
 // The DB stack resolves through packages/core, its dependency owner.
 const modules = path.join(root, 'packages/core/node_modules');
@@ -10,6 +9,7 @@ const { drizzle } = require(path.join(modules, 'drizzle-orm/postgres-js'));
 const { migrate } = require(path.join(modules, 'drizzle-orm/postgres-js/migrator'));
 const { initializeAdmin } = require('./initialize-admin.cjs');
 const { prepareModelNormalization } = require('./prepare-model-normalization.cjs');
+const { collectSchemaTableNames } = require('./lib/schema-tables.cjs');
 
 async function initialize() {
   if (!process.env.POSTGRES_URL) throw new Error('请在根目录 .env 配置 POSTGRES_URL');
@@ -23,8 +23,9 @@ async function initialize() {
     console.log(before.length ? '数据库：检查并补齐项目结构更新…' : '数据库为空：正在创建项目表格…');
     await prepareModelNormalization(sql);
     await migrate(drizzle(sql), { migrationsFolder: path.join(root, 'apps/web/lib/db/migrations') });
-    const schema = fs.readFileSync(path.join(root, 'packages/core/src/db/schema.ts'), 'utf8');
-    const expected = [...schema.matchAll(/pgTable\(\s*['"]([^'"]+)['"]/g)].map(match => match[1]);
+    // Layout-robust table inventory: works for the legacy single-file schema
+    // and the W3 modular schema/ barrel split (scripts/lib/schema-tables.cjs).
+    const expected = collectSchemaTableNames(path.join(root, 'packages/core/src/db'));
     const rows = await sql`select tablename from pg_tables where schemaname = 'public'`;
     const actual = new Set(rows.map(row => row.tablename));
     const missing = expected.filter(name => !actual.has(name));

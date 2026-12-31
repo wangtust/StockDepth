@@ -1,5 +1,8 @@
 # PROGRESS — W2 后端 API
 
+> ## 🟢 状态：待集成 + 冻结（2026-12-31，监工第 13 轮）
+> 分支 `refactor/w2-backend` **除监工指令外不再提交**。Phase 1+2+3 全部完成，最终门禁全绿（见日志第 15 段）。完成报告：`docs/refactor/notes/w2-completion-report.md`。监工集成预合并（W3 先合）可随时合入 W2。
+
 分支：`refactor/w2-backend`。所有权：`apps/backend/**`、`docs/refactor/notes/w2-*.md`、本文件。
 契约：`docs/refactor/2026-12-plan.md`、`docs/refactor/CONTRACTS.md`（只读）。
 
@@ -59,12 +62,25 @@
 3. admin 域迁移 ✅ **已完成**（子批 1+2，见域迁移进度）。
 4. ~~OpenAPI 3.1 spec + docs/api.md~~ ✅ **已完成**：`apps/backend/openapi.yaml`（OpenAPI 3.1，52 paths/59 ops = 契约 58 端点全覆盖 + additive health/ready；YAML 校验通过、无 dangling $ref；文档化 D-01~D-04、`{error}` 形状、429/Retry-After、x-request-id、表单式语义、additive 字段）。人类可读参考 → `docs/refactor/notes/w2-api.md`（docs/ 属 W4，待监工归档为 docs/api.md）。
 5. ~~backend 包 lint 10 条清零~~ ✅ **自查完成**（worktree 无 eslint 配置/W4-lint-proposal——属 W4 未落地）。按规则类自查：`console.*` 0（Phase 1b 已全部换结构化日志）、`@ts-ignore`/`eslint-disable` 0、未使用符号——**修复我范围内 3 处**（market 两路由未用 `user` 变量、admin-data.ts 未用 `isNull` 导入；`tsc --noUnusedLocals --noUnusedParameters` 验证我的文件已清）。**残差（留集成期随 W4 eslint ratchet 统一清）**：① `server.ts` Handler 的 `Promise<any>`（异构 handler 签名所致，收窄需改约 10 处 handler ctx 注解，已注释说明）；② `packages/core/src/analysis/model-availability.ts` 两处未用导入（**W3 所有权，越界禁改**）。确切「10 条」基线需 W4 eslint 落地后比对。
-6. 最终门禁全量复跑（tsc/单测/集成 80/security/test-integration）→ Phase 3 完成报告 → 宣布待集成+冻结。
+6. ~~最终门禁全量复跑 + 完成报告 + 冻结~~ ✅ **已完成**：tsc 0 / 单测 28/28 / 集成 80/80 / wire diff 仅 +accountCount / security 5/5 / integration 11/11；`docs/refactor/notes/w2-completion-report.md`；PROGRESS 头部已声明**待集成+冻结**。
 
 ### 待监工裁决
 1. ~~**23505 重复邮箱 409 修复**~~ **已裁决批准（第 6 轮）**：契约 §1.1 本就规定 409 冲突语义，500 是 drizzle `.cause` 包装导致的死分支 bug；修复属契约合规而非 wire 破坏。`pgErrorCode()` 已落地（updateProfile + 全局 handler）。`admin-actions.ts` dbErrorCode 日志修复留待 admin 域（已批准）。serviceStatuses 快照归一化已批准——范围严格限于机器派生非确定字段（ps 扫描/TCP 探活），不扩大到业务字段。
 
 ## 日志
+
+### 2026-12-31（第 15 段 — 最终门禁全量复跑 + 冻结）
+- **任务**：Phase 3 项 4/5——最终门禁全量复跑 + 完成报告 + 冻结。
+- **最终门禁证据（全绿）**：
+  - `pnpm --dir apps/backend exec tsc --noEmit` → **exit 0**。
+  - `pnpm --dir apps/backend test` → **28/28 pass**。
+  - 集成 characterization（9 文件）→ **80/80 pass**（core6+auth11+account8+analysis13+analysis-create4+market8+paper11+admin7+admin-mutations12）。
+  - wire snapshot compare vs pre-migration 基线 → **仅 1 处差异 = admin-overview +accountCount**（批准 additive）；latestQuote opt-in（默认捕获不变）；其余 47 端点 byte-identical。
+  - `tests/run-ci-suites.sh security` → **`{"suite":"security","count":5,"status":"passed"}`**。
+  - `tests/run-ci-suites.sh integration`（CI_POSTGRES_URL=25432 共享设施）→ **`{"suite":"integration","count":11,"status":"passed"}`**，临时库清理确认。
+- **产出**：`docs/refactor/notes/w2-completion-report.md`（范围与结果表、交付清单、门禁总览、遗留项 7 条、冻结声明）。
+- **冻结**：PROGRESS 头部声明待集成+冻结；本提交为 W2 最终提交（除监工指令外不再提交）。
+- **基础设施备注**：生产参考库主机迁移 44.192.108.178→120.76.53.3（强制 SSL）——W2 工作库不变（本机 25432 stockdepth_w2 + 共享 CI PG 25432），未受影响。
 
 ### 2026-12-31（第 14 段）
 - **任务**：Phase 3 项 3——backend 包 lint 自查（worktree 无 eslint，按规则类自查）。

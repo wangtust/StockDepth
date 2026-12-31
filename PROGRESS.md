@@ -5,7 +5,7 @@
 ## 看板
 
 ### 进行中
-- Phase 3 收尾 · 响应式/a11y/dark 终检 + web 包 lint 清零 + 全量门禁终验 + 完成报告
+- （无 —— W1 改造完成，**待集成 + 冻结**；完成报告：`docs/refactor/notes/w1-completion-report.md`）
 
 ### 阻塞
 - （无）
@@ -95,3 +95,9 @@
   - 冻结文本锚点全保留：User/Account Directory、Service Health、Save Pricing、Deleted by user、Incomplete statistics、Retry、View Report、Test and add model、real test call、Quick / Deep；admin .tsx 无 CJK。
   - 截图纪律：before（基线）+ after 390/1440 ×8 路径（含 jobs detail）；溢出全 0。
   - 验证：tsc 0；admin-stage3 绿；coordinator-admin-extra 绿；13/13 全绿（runner=0，0 FAIL）。
+- **Phase 3 收尾**（2026-12-31）：
+  - lint 清零（`816c2d6`）：W4 基线 web 12 条中本包 10 条修复（unused/prefer-const/any/no-empty；UsageJob token 可空加宽对齐 API）；W4 沙箱 eslint config 的 files glob 相对 basePath 无法指向本树 → 集成时请 W4 复跑 ratchet。
+  - 响应式终检：非锚定页 768/1024 溢出全 0（锚定页由套件五档覆盖）。
+  - dark mode 核对（`8c970ed`）：工作区壳（顶栏+侧边栏）令牌化，.dark 全壳一致；light 无回归；截图 dark-{dashboard,analysis,admin-overview}-1440 入库。
+  - 终验：tsc 0；13/13 直跑绿；next build 0；包装器本体 node22 13/13（此前）；E2E 绿。
+  - 完成报告：`docs/refactor/notes/w1-completion-report.md`（含提交索引、契约债务清单、门禁证据表）。

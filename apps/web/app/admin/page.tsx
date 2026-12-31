@@ -1,17 +1,11 @@
 import { ErrorPresentation } from '@/components/error-presentation';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/page-header';
-import {
-  CircleAlert,
-  Coins,
-  ListChecks,
-  LoaderCircle,
-  Users,
-  WalletCards
-} from 'lucide-react';
+import { CircleAlert, Coins, ListChecks, LoaderCircle, Users, WalletCards } from 'lucide-react';
+import { StatCard, StatCardGrid } from '@/components/ui/stat-card';
 import { requirePlatformAdmin } from '@/lib/auth/admin';
 import { backendJson } from '@/lib/backend/server-api';
 import { formatAdminDateTime } from '@/app/admin/_components/admin-ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,14 +26,10 @@ export default async function AdminOverviewPage() {
     jobStatusRows.map((row) => [row.status, row.count])
   );
 
-  const summaryCards = [
-    { label: 'Users', value: userCount, detail: `${activeUserCount[0]?.count ?? 0} active`, icon: Users, tone: 'bg-sky-50 text-sky-600' },
-    { label: 'Accounts', value: userCount, detail: 'personal wallets', icon: WalletCards, tone: 'bg-violet-50 text-violet-600' },
-    { label: 'Queued', value: jobCounts.queued ?? 0, detail: 'waiting jobs', icon: ListChecks, tone: 'bg-amber-50 text-amber-600' },
-    { label: 'Running', value: jobCounts.running ?? 0, detail: 'active jobs', icon: LoaderCircle, tone: 'bg-blue-50 text-blue-600' },
-    { label: 'Failed', value: jobCounts.failed ?? 0, detail: 'needs attention', icon: CircleAlert, tone: 'bg-red-50 text-red-600' },
-    { label: 'Credits', value: creditRows[0]?.totalCredits ?? 0, detail: 'available total', icon: Coins, tone: 'bg-emerald-50 text-emerald-600' }
-  ];
+  // Accounts metric falls back to userCount until the backend adds the
+  // additive accountCount field (supervisor ruling, W2 Phase 3).
+  const accountsCount =
+    (data as { accountCount?: number } | null)?.accountCount ?? userCount;
 
   return (
     <div className="space-y-6">
@@ -48,45 +38,33 @@ export default async function AdminOverviewPage() {
         description="Platform activity, queue health, and recent admin changes."
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {summaryCards.map((item) => (
-          <Card key={item.label} className="py-5">
-            <CardContent className="px-6">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-500">
-                    {item.label}
-                  </p>
-                  <div className="mt-1.5 text-3xl font-bold tracking-tight text-slate-950 tabular">{item.value}</div>
-                  <p className="mt-1 text-sm text-slate-500">{item.detail}</p>
-                </div>
-                <span className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${item.tone}`}>
-                  <item.icon className="size-5" />
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <StatCardGrid>
+        <StatCard label="Users" value={userCount} detail={`${activeUserCount[0]?.count ?? 0} active`} icon={Users} tone="info" />
+        <StatCard label="Accounts" value={accountsCount} detail="personal wallets" icon={WalletCards} />
+        <StatCard label="Queued" value={jobCounts.queued ?? 0} detail="waiting jobs" icon={ListChecks} tone="warning" />
+        <StatCard label="Running" value={jobCounts.running ?? 0} detail="active jobs" icon={LoaderCircle} tone="info" />
+        <StatCard label="Failed" value={jobCounts.failed ?? 0} detail="needs attention" icon={CircleAlert} tone={(jobCounts.failed ?? 0) > 0 ? 'destructive' : 'default'} />
+        <StatCard label="Credits" value={creditRows[0]?.totalCredits ?? 0} detail="available total" icon={Coins} tone="success" />
+      </StatCardGrid>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Failures</CardTitle>
+        <Card className="py-5">
+          <CardHeader className="px-6">
+            <CardTitle className="text-base">Recent Failures</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-3 px-6">
             {recentFailures.length ? (
               recentFailures.map((job) => (
-                <div key={job.id} className="rounded-lg border border-slate-200 bg-slate-50/50 p-3.5">
+                <div key={job.id} className="rounded-lg border border-border bg-muted/40 p-3.5">
                   <div className="flex items-center justify-between gap-3">
-                    <div className="font-medium text-slate-950 tabular">
+                    <div className="font-medium text-foreground tabular">
                       #{job.id} {job.ticker}
                     </div>
-                    <div className="text-xs text-slate-500 tabular">
+                    <div className="text-xs text-muted-foreground tabular">
                       {formatAdminDateTime(job.completedAt)}
                     </div>
                   </div>
-                  <div className="mt-1 text-sm text-slate-600">
+                  <div className="mt-1 text-sm text-muted-foreground">
                     {job.userEmail || 'Unknown user'}
                   </div>
                   <div className="mt-2">
@@ -95,31 +73,31 @@ export default async function AdminOverviewPage() {
                 </div>
               ))
             ) : (
-              <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center text-sm text-slate-500">No failed jobs.</p>
+              <p className="rounded-lg border border-dashed border-border bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground">No failed jobs.</p>
             )}
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Audit Log</CardTitle>
+        <Card className="py-5">
+          <CardHeader className="px-6">
+            <CardTitle className="text-base">Audit Log</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2.5">
+          <CardContent className="space-y-2.5 px-6">
             {recentAuditLogs.length ? (
               recentAuditLogs.map((log) => (
-                <div key={log.id} className="rounded-lg border border-slate-200 p-3.5 transition-colors hover:border-slate-300">
-                  <div className="font-medium text-slate-950">{log.action}</div>
-                  <div className="mt-1 text-sm text-slate-600">
+                <div key={log.id} className="rounded-lg border border-border p-3.5 transition-colors hover:border-border/70">
+                  <div className="font-medium text-foreground">{log.action}</div>
+                  <div className="mt-1 text-sm text-muted-foreground">
                     {log.adminEmail} · {log.targetType}
                     {log.targetId ? ` #${log.targetId}` : ''}
                   </div>
-                  <div className="mt-1 text-xs text-slate-500 tabular">
+                  <div className="mt-1 text-xs text-muted-foreground tabular">
                     {formatAdminDateTime(log.createdAt)}
                   </div>
                 </div>
               ))
             ) : (
-              <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center text-sm text-slate-500">No admin actions yet.</p>
+              <p className="rounded-lg border border-dashed border-border bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground">No admin actions yet.</p>
             )}
           </CardContent>
         </Card>

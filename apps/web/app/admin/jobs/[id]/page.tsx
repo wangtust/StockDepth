@@ -41,6 +41,42 @@ function parseAnalysts(value: string) {
   }
 }
 
+type AdminJobCost = { count: number; knownCount: number; total: string; complete: boolean };
+type AdminJobReportRow = {
+  id: number;
+  reportKey: string;
+  title: string;
+  relativePath: string | null;
+  content: string;
+  updatedAt: string | null;
+};
+type AdminJobDetailRow = {
+  id: number;
+  ticker: string;
+  tradeDate: string;
+  status: string;
+  hiddenAt: string | null;
+  errorMessage: string | null;
+  userEmail: string | null;
+  userId: number | null;
+  language: string;
+  depth: number;
+  analysts: string;
+  provider: string | null;
+  quickModel: string | null;
+  deepModel: string | null;
+  externalStatus: string | null;
+  externalPid: number | null;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  updatedAt: string;
+  tokenUsageComplete: boolean;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
+};
+
 export default async function AdminJobDetailPage({ params, searchParams }: PageProps) {
   await requirePlatformAdmin();
 
@@ -52,11 +88,16 @@ export default async function AdminJobDetailPage({ params, searchParams }: PageP
     notFound();
   }
 
-  const data = await backendJson<any>(`/api/admin/jobs/${jobId}`);
+  const data = await backendJson<{
+    job?: AdminJobDetailRow;
+    cost?: AdminJobCost;
+    paperCost?: AdminJobCost | null;
+    reports?: AdminJobReportRow[];
+  }>(`/api/admin/jobs/${jobId}`);
   const job = data?.job;
   const cost = data?.cost;
   const paperCost = data?.paperCost;
-  const reports = (data?.reports ?? []) as Array<{ id: number; reportKey: string; title: string; relativePath: string | null; content: string; updatedAt: string | null }>;
+  const reports = data?.reports ?? [];
 
   if (!job) {
     notFound();
@@ -88,13 +129,13 @@ export default async function AdminJobDetailPage({ params, searchParams }: PageP
             </Link>
           </Button>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
               Trading Analysis Report: {job.ticker}
             </h1>
             <StatusBadge status={job.status} />
-            {job.hiddenAt && <span className="text-sm text-slate-500">Deleted by user (hidden from user lists only)</span>}
+            {job.hiddenAt && <span className="text-sm text-muted-foreground">Deleted by user (hidden from user lists only)</span>}
           </div>
-          <p className="mt-1 text-sm text-slate-600 tabular">
+          <p className="mt-1 text-sm text-muted-foreground tabular">
             Job #{job.id} · {job.tradeDate} · {reports.length} sections · <AnalysisTimer job={job} />
           </p>
         </div>
@@ -121,7 +162,15 @@ export default async function AdminJobDetailPage({ params, searchParams }: PageP
         </div>
       </div>
 
-      <ModelCosts jobId={jobId} {...cost} paper={paperCost} complete={job.tokenUsageComplete && cost.count > 0 && cost.complete} version={String(job.updatedAt)} />
+      <ModelCosts
+        jobId={jobId}
+        count={cost?.count ?? 0}
+        knownCount={cost?.knownCount ?? 0}
+        total={cost?.total ?? '0'}
+        complete={job.tokenUsageComplete && (cost?.count ?? 0) > 0 && (cost?.complete ?? false)}
+        version={String(job.updatedAt)}
+        paper={paperCost ?? undefined}
+      />
       <AnalysisUsage showDiagnostics job={job} />
       <AdminReportViewer
         jobId={jobId}

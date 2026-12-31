@@ -26,7 +26,8 @@
 ## 看板
 
 ### 进行中
-- Phase 2 域迁移：**admin 域子批 2（写操作端点）**。子批 1（只读数据端点）已完成：admin-data.ts 359 行 SQL 全部移入 `services/admin-data.ts`，routes/admin-data.ts + admin/jobs/activity + admin/jobs/[id]/details 薄化（requireAdmin 守卫、zod query、保留 RequestTiming/Cache-Control 与 id→404 冻结语义）。admin 只读测试 7/7、wire diff CLEAN、集成 66/66。子批 2：admin.ts（97 行）+ admin-actions.ts（510 行）按 model-configs/users/jobs/pricing/system 分组拆 `services/admin-*`，必修 dbErrorCode 日志修复（pgErrorCode）+ 角色守卫统一（role 变更保持 super）。
+- **Phase 2 域迁移全部完成**（auth/account/analysis/jobs/market/paper/admin 七域）。admin 子批 2（写操作）已完成：admin.ts（97 行）+ admin-actions.ts（510 行）拆为 `services/admin-model-configs.ts`/`admin-users.ts`/`admin-jobs.ts`/`admin-pricing.ts`/`admin-system.ts`/`admin-shared.ts`；路由薄化（requireAdmin/requireSuperAdmin 守卫 + runAdmin 表单式包装）；**dbErrorCode 日志修复**（pgErrorCode unwrap .cause）；删除被取代的 admin-actions.ts + 旧 services/admin.ts（死代码）。admin 只读 7/7 + 写 12/12、wire diff CLEAN、集成 78/78。
+- 下一步：Phase 3 收尾（additive 字段 + OpenAPI + docs/api.md + lint 10 条清零 + 最终门禁全量复跑 + 完成报告）。
 
 ### 域迁移进度（wire diff 对照 `tests/integration/__baseline__/pre-migration.json`）
 - ✅ **auth**：业务入 `services/authentication.ts`，wire diff **CLEAN**，auth 11/11。
@@ -34,7 +35,8 @@
 - ✅ **analysis/jobs**：业务+事务入 `services/analysis-jobs.ts`；6 路由薄化；`dates.ts` 抽 today()。analysis 13/13；wire diff **CLEAN**；test-integration 11/11。监工独立复跑 38/38 ✓。
 - ✅ **market**：业务+SQL 入 `services/market.ts`；4 路由薄化。market 6/6；wire diff **CLEAN（48）**；集成 44/44。监工独立复跑 44/44 ✓。
 - ✅ **paper**：业务+事务入 `services/paper.ts`（createPortfolio 事务、enqueuePortfolioAnalysis 批量事务、watchlist、trade/decision 执行包装）；7 路由薄化。**P-09 保守修复已落地并关闭**（已知业务错误 400+原文案、未知→500 泛化、禁用用户竞态维持 400 `Unauthorized`）。paper 11/11（**stash 验证：对原始路由同样 11/11，确证 characterization 真实**）；wire diff **CLEAN（48）**；集成 55/55；单测 28/28；security 5/5。
-- ⬜ admin（最后）。
+- ✅ **admin**（分子批）：子批 1 只读（admin-data.ts 359 行→`services/admin-data.ts`，3 路由薄化）；子批 2 写操作（admin.ts+admin-actions.ts 510 行→`services/admin-{model-configs,users,jobs,pricing,system,shared}.ts`，路由薄化+runAdmin 表单式包装；dbErrorCode 日志修复 pgErrorCode；删死代码 admin-actions.ts+旧 services/admin.ts）。admin 只读 7/7+写 12/12、wire diff **CLEAN**、集成 78/78、单测 28/28、security 5/5。
+- **Phase 2 七域全部完成。**
 
 ### 阻塞
 - （无）
@@ -63,6 +65,15 @@
 1. ~~**23505 重复邮箱 409 修复**~~ **已裁决批准（第 6 轮）**：契约 §1.1 本就规定 409 冲突语义，500 是 drizzle `.cause` 包装导致的死分支 bug；修复属契约合规而非 wire 破坏。`pgErrorCode()` 已落地（updateProfile + 全局 handler）。`admin-actions.ts` dbErrorCode 日志修复留待 admin 域（已批准）。serviceStatuses 快照归一化已批准——范围严格限于机器派生非确定字段（ps 扫描/TCP 探活），不扩大到业务字段。
 
 ## 日志
+
+### 2026-12-31（第 11 段）
+- **任务**：Phase 2 admin 域子批 2——写操作端点迁移（最重子批）。
+- **产出**：admin-actions.ts（510 行）+ routes/admin.ts（97 行）拆分为 `services/admin-model-configs.ts`（create/update/delete/restoreModelAvailability + modelConfigSchema/prices 校验/clearOtherDefaults）、`admin-users.ts`（setUserStatus/setUserRole/adjustUserCredits）、`admin-jobs.ts`（retry/cancelAnalysisJob）、`admin-pricing.ts`（updateAnalysisPricing）、`admin-system.ts`（updateAnalysisConcurrencySettings）、`admin-shared.ts`（userIdSchema）；routes/admin.ts 薄化（requireAdmin/requireSuperAdmin 守卫 + `runAdmin` 表单式包装：service 返回 {success|error}→200，意外抛出→冻结 500 'The request could not be completed.'）。删除被取代的 admin-actions.ts + 旧 services/admin.ts（死代码，tsc 确认零引用）。
+- **必修项落地**：dbErrorCode 日志修复——createModelConfig 持久化失败日志改用 `pgErrorCode(error)`（unwrap drizzle `.cause`，此前恒为 'unknown'）。角色守卫统一走 guards；setUserRole 保持 super 级（requireSuperAdmin）。
+- **保留的既有行为**：表单式 200+{success|error} wire（前端 server action 依赖）；createModelConfig 校验失败 safeParse→200+{error}（带字段标签文案），其余 mutation 校验失败 .parse→ZodError→500（不一致系既有，冻结保留）；admin 匿名/非admin→403、role 变更非 super→403；cancelAnalysisJob 的 process.kill 前置探测；adjustUserCredits 的 core 委托 + catch→{error}。
+- **characterization**：admin-mutations.test.ts 12/12（匿名 403×8、member 403×8、非super admin role 403、createModelConfig 校验 200+error、setUserStatus 缺参 500、pricing/concurrency success、setUserStatus 自改 error+他人 success、setUserRole success、adjustUserCredits success+余额变动、retry failed/non-failed、cancel queued/complete、deleteModelConfig retire）；模型配置 create/update happy path 因 testModelConnection 需 Python 探针不在 HTTP 测试内（仅测其前置校验）。
+- **验证**：`tsc --noEmit` 绿；admin 写 12/12；集成全量 78/78；wire diff **CLEAN（48）**；单测 28/28；`test-security.cjs` 5/5；`test-integration.cjs` **11/11**（admin-concurrency/model-availability 等核心套件无回归）。
+- **遗留（未在本子批改动，保守）**：P-11（pricing 三条 upsert 无事务）保持原样并注释标记；§1.2 CSRF（ensureTrustedOrigin）尚未推广到 admin mutation 端点——现状 admin.ts 无 origin 校验，推广属行为变更，待监工明确指示。
 
 ### 2026-12-31（第 10 段）
 - **任务**：Phase 2 admin 域子批 1——只读数据端点迁移。

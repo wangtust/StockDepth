@@ -1,18 +1,25 @@
-import { NextResponse, ApiError } from '../http';
-import { requirePlatformAdminForApi } from '../services/admin';
-import * as adminActions from '../services/admin-actions';
+import { NextResponse } from '../http';
+import { requireAdmin, requireSuperAdmin } from '../guards';
+import { AppError } from '../errors';
 import { log } from '../logger';
+import * as adminModelConfigs from '../services/admin-model-configs';
+import * as adminUsers from '../services/admin-users';
+import * as adminJobs from '../services/admin-jobs';
+import * as adminPricing from '../services/admin-pricing';
+import * as adminSystem from '../services/admin-system';
 
-async function denied(): Promise<Response | null> {
-  const guard = await requirePlatformAdminForApi();
-  return guard instanceof Response ? guard : null;
-}
-
-async function run(body: () => Promise<unknown>): Promise<Response> {
+/**
+ * Admin mutation routes (sub-batch 2). Form-style frozen wire: the domain
+ * services return { success } / { error } result objects, rendered as 200. The
+ * guard runs before this wrapper (403 for anonymous/non-admin via the global
+ * handler; role change is super-only). An unexpected service throw is the
+ * frozen 500 message, not the generic internal-error text.
+ */
+async function runAdmin(body: () => Promise<unknown>): Promise<Response> {
   try {
     return NextResponse.json(await body());
   } catch (error) {
-    if (error instanceof ApiError) {
+    if (error instanceof AppError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     log('error', 'admin_action_failed', { error });
@@ -21,78 +28,67 @@ async function run(body: () => Promise<unknown>): Promise<Response> {
 }
 
 export async function createModelConfig(request: Request): Promise<Response> {
-  const blocked = await denied();
-  if (blocked) return blocked;
+  const admin = await requireAdmin();
   const form = await request.formData();
-  return run(() => adminActions.createModelConfig(form));
+  return runAdmin(() => adminModelConfigs.createModelConfig(admin, form));
 }
 
 export async function updateModelConfig(request: Request): Promise<Response> {
-  const blocked = await denied();
-  if (blocked) return blocked;
+  const admin = await requireAdmin();
   const form = await request.formData();
-  return run(() => adminActions.updateModelConfig(form));
+  return runAdmin(() => adminModelConfigs.updateModelConfig(admin, form));
 }
 
 export async function deleteModelConfig(request: Request): Promise<Response> {
-  const blocked = await denied();
-  if (blocked) return blocked;
+  const admin = await requireAdmin();
   const form = await request.formData();
-  return run(() => adminActions.deleteModelConfig(form));
+  return runAdmin(() => adminModelConfigs.deleteModelConfig(admin, form));
 }
 
 export async function restoreModelAvailability(request: Request): Promise<Response> {
-  const blocked = await denied();
-  if (blocked) return blocked;
+  const admin = await requireAdmin();
   const form = await request.formData();
-  return run(() => adminActions.restoreModelAvailability(form));
+  return runAdmin(() => adminModelConfigs.restoreModelAvailability(admin, form));
 }
 
 export async function updateAnalysisPricing(request: Request): Promise<Response> {
-  const blocked = await denied();
-  if (blocked) return blocked;
+  const admin = await requireAdmin();
   const form = await request.formData();
-  return run(() => adminActions.updateAnalysisPricing(form));
+  return runAdmin(() => adminPricing.updateAnalysisPricing(admin, form));
 }
 
 export async function updateAnalysisConcurrencySettings(request: Request): Promise<Response> {
-  const blocked = await denied();
-  if (blocked) return blocked;
+  const admin = await requireAdmin();
   const form = await request.formData();
-  return run(() => adminActions.updateAnalysisConcurrencySettings(form));
+  return runAdmin(() => adminSystem.updateAnalysisConcurrencySettings(admin, form));
 }
 
 export async function setUserStatus(request: Request): Promise<Response> {
-  const blocked = await denied();
-  if (blocked) return blocked;
+  const admin = await requireAdmin();
   const form = await request.formData();
-  return run(() => adminActions.setUserStatus(form));
+  return runAdmin(() => adminUsers.setUserStatus(admin, form));
 }
 
 export async function setUserRole(request: Request): Promise<Response> {
-  const blocked = await denied();
-  if (blocked) return blocked;
+  const admin = await requireSuperAdmin();
   const form = await request.formData();
-  return run(() => adminActions.setUserRole(form));
+  return runAdmin(() => adminUsers.setUserRole(admin, form));
 }
 
 export async function adjustUserCredits(request: Request): Promise<Response> {
-  const blocked = await denied();
-  if (blocked) return blocked;
+  const admin = await requireAdmin();
   const form = await request.formData();
-  return run(() => adminActions.adjustUserCredits(form));
+  return runAdmin(() => adminUsers.adjustUserCredits(admin, form));
 }
 
 export async function retryAnalysisJob(request: Request): Promise<Response> {
-  const blocked = await denied();
-  if (blocked) return blocked;
+  const admin = await requireAdmin();
   const form = await request.formData();
-  return run(() => adminActions.retryAnalysisJob(form));
+  return runAdmin(() => adminJobs.retryAnalysisJob(admin, form));
 }
 
 export async function cancelAnalysisJob(request: Request): Promise<Response> {
-  const blocked = await denied();
-  if (blocked) return blocked;
+  const admin = await requireAdmin();
   const form = await request.formData();
-  return run(() => adminActions.cancelAnalysisJob(form));
+  return runAdmin(() => adminJobs.cancelAnalysisJob(admin, form));
 }

@@ -100,7 +100,7 @@ export async function seedUser(
   sql: ReturnType<typeof postgres>,
   email: string,
   password: string,
-  role: 'member' | 'super_admin',
+  role: 'member' | 'admin' | 'super_admin',
   credits: number
 ): Promise<SeededUser> {
   const passwordHash = await hash(password, 10);

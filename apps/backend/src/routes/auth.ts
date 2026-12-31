@@ -1,27 +1,18 @@
 import { z } from 'zod';
-import { and, eq, isNull } from 'drizzle-orm';
-import { db } from '@core/db/drizzle';
-import {
-  users,
-  activityLogs,
-  ActivityType,
-  type User
-} from '@core/db/schema';
-import { ensureUserInviteCode } from '@core/referrals/invite-codes';
-import { NextResponse, ensureTrustedOrigin } from '../http';
-import { getUser, setSession, clearSession } from '../auth';
-import { comparePasswords, hashPassword } from '../passwords';
+import { ActivityType, type User } from '@core/db/schema';
+import { NextResponse } from '../http';
+import { setSession, clearSession } from '../auth';
 import { logActivity } from '../services/activity';
-import { consumeSignupCode } from '@core/server/signup-email';
+import { enforceRateLimit } from '../rate-limit';
+import { clientIp } from '../ip';
+import { requireUser, optionalUser, ensureTrustedOriginOrThrow } from '../guards';
+import { parseBody } from '../validate';
+import { authenticate, signUpAccount, publicUser } from '../services/authentication';
 import { issueSignupCode } from '@core/server/signup-email';
-import { lockBillingAccounts, mutateCredits } from '@core/server/credits-ledger';
-import { recordInitialCreditGrant } from '@core/server/credits-initial-grant';
 import { checkoutSessionUrl } from '../services/stripe';
-import {
-  generateUniqueInviteCode,
-  isValidInviteCode,
-  normalizeInviteCode
-} from '@core/referrals/invite-codes';
+
+export { clientIp } from '../ip';
+export { publicUser } from '../services/authentication';
 
 const signInSchema = z.object({
   email: z.string().email().min(3).max(255),
@@ -30,39 +21,39 @@ const signInSchema = z.object({
   packId: z.string().max(60).optional()
 });
 
+const SIGN_IN_LIMIT = { name: 'sign-in', windowMs: 60_000, max: 60, globalMax: 600 } as const;
+const SIGN_UP_LIMIT = { name: 'sign-up', windowMs: 60_000, max: 30, globalMax: 300 } as const;
+
+/** Frozen checkout-redirect branch shared by sign-in and sign-up. */
+async function checkoutResponse(user: User, packId?: string): Promise<Response> {
+  const url = await checkoutSessionUrl(user, String(packId || ''));
+  if (!url) return NextResponse.json({ error: 'Checkout is unavailable.' }, { status: 400 });
+  return NextResponse.json({ stripeUrl: url });
+}
+
 export async function signIn(request: Request): Promise<Response> {
-  const originBlocked = ensureTrustedOrigin(request);
-  if (originBlocked) return originBlocked;
-  const raw = await request.json().catch(() => null);
-  const parsed = signInSchema.safeParse(raw ?? {});
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid sign-in request.' }, { status: 400 });
-  }
-  const { email, password } = parsed.data;
+  ensureTrustedOriginOrThrow(request);
+  enforceRateLimit(SIGN_IN_LIMIT, clientIp(request));
+  const { email, password, redirect, packId } = await parseBody(signInSchema, request, {
+    message: 'Invalid sign-in request.'
+  });
 
-  const [foundUser] = await db.select().from(users).where(eq(users.email, email)).limit(1);
-
-  if (!foundUser || foundUser.status !== 'active' || foundUser.deletedAt) {
-    return NextResponse.json({ error: 'Invalid email or password. Please try again.', email }, { status: 401 });
-  }
-
-  const isPasswordValid = await comparePasswords(password, foundUser.passwordHash);
-  if (!isPasswordValid) {
+  const user = await authenticate(email, password);
+  if (!user) {
+    // Frozen shape: 401 carries the submitted email for form rehydration.
     return NextResponse.json({ error: 'Invalid email or password. Please try again.', email }, { status: 401 });
   }
 
   await Promise.all([
-    setSession(foundUser),
-    logActivity(foundUser.id, ActivityType.SIGN_IN, clientIp(request))
+    setSession(user),
+    logActivity(user.id, ActivityType.SIGN_IN, clientIp(request))
   ]);
 
-  if (parsed.data.redirect === 'checkout') {
-    const url = await checkoutSessionUrl(foundUser, String(parsed.data.packId || ''));
-    if (!url) return NextResponse.json({ error: 'Checkout is unavailable.' }, { status: 400 });
-    return NextResponse.json({ stripeUrl: url });
+  if (redirect === 'checkout') {
+    return checkoutResponse(user, packId);
   }
 
-  return NextResponse.json({ redirect: foundUser.role === 'admin' || foundUser.role === 'super_admin' ? '/admin' : '/dashboard' });
+  return NextResponse.json({ redirect: user.role === 'admin' || user.role === 'super_admin' ? '/admin' : '/dashboard' });
 }
 
 const signUpSchema = z.object({
@@ -75,121 +66,48 @@ const signUpSchema = z.object({
 });
 
 export async function signUp(request: Request): Promise<Response> {
-  const originBlocked = ensureTrustedOrigin(request);
-  if (originBlocked) return originBlocked;
+  ensureTrustedOriginOrThrow(request);
+  enforceRateLimit(SIGN_UP_LIMIT, clientIp(request));
+  // Frozen form-style wire: validation failures render as 200 + { error },
+  // not 400, so this route parses explicitly instead of via parseBody.
   const raw = await request.json().catch(() => null);
   const parsed = signUpSchema.safeParse(raw ?? {});
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0].message });
   }
-  const { email, password } = parsed.data;
-  const referralCode = normalizeInviteCode(parsed.data.inviteCode);
+  const { email } = parsed.data;
 
-  const existingUser = await db.select().from(users).where(eq(users.email, email)).limit(1);
-  if (existingUser.length > 0) {
-    return NextResponse.json({ error: 'Failed to create user. Please try again.', email });
+  const result = await signUpAccount({
+    email: parsed.data.email,
+    password: parsed.data.password,
+    verificationCode: parsed.data.verificationCode,
+    inviteCode: parsed.data.inviteCode
+  });
+
+  if (result.status === 'failed') {
+    return NextResponse.json({ error: result.message, email });
   }
 
-  if (referralCode && !isValidInviteCode(referralCode)) {
-    return NextResponse.json({ error: 'Invite code must be six letters.', email });
-  }
-
-  const referrer = referralCode
-    ? (
-        await db
-          .select({ id: users.id })
-          .from(users)
-          .where(and(eq(users.inviteCode, referralCode), eq(users.status, 'active'), isNull(users.deletedAt)))
-          .limit(1)
-      )[0]
-    : null;
-
-  if (referralCode && !referrer) {
-    return NextResponse.json({ error: 'Invalid invite code.', email });
-  }
-
-  const passwordHash = await hashPassword(password);
-  const inviteCode = await generateUniqueInviteCode();
-
-  const newUser = {
-    email,
-    passwordHash,
-    inviteCode,
-    referredByUserId: referrer?.id ?? null,
-    role: 'member'
-  };
-
-  let createdUser: User | null;
-  let verificationError: string | null;
-
-  try {
-    ({ createdUser, verificationError } = await db.transaction(async (tx) => {
-      const verificationError = await consumeSignupCode(tx, email, parsed.data.verificationCode);
-      if (verificationError) return { createdUser: null, verificationError };
-      const [createdUser] = await tx.insert(users).values(newUser).returning();
-
-      if (!createdUser) {
-        throw new Error('Failed to create user.');
-      }
-
-      await lockBillingAccounts(tx, [createdUser.id, ...(referrer ? [referrer.id] : [])]);
-      await recordInitialCreditGrant(tx, createdUser, 'signup_grant');
-
-      await tx.insert(activityLogs).values({
-        userId: createdUser.id,
-        action: ActivityType.SIGN_UP,
-        ipAddress: ''
-      });
-
-      if (referrer?.id) {
-        await mutateCredits(tx, { userId: referrer.id, amount: 5, reason: 'invite_code_reward', operationKey: `referral-reward:${createdUser.id}`, metadata: { referredUserId: createdUser.id } });
-
-        await tx.insert(activityLogs).values({
-          userId: referrer.id,
-          action: ActivityType.INVITE_CODE_REWARD,
-          ipAddress: ''
-        });
-      }
-
-      return { createdUser, verificationError: null };
-    }));
-  } catch (error) {
-    console.error('Failed to create user account.');
-    return NextResponse.json({ error: 'Failed to create user. Please try again.', email });
-  }
-
-  if (verificationError || !createdUser) {
-    return NextResponse.json({ error: verificationError || 'Verification failed.', email });
-  }
-  await setSession(createdUser);
+  await setSession(result.user);
 
   if (parsed.data.redirect === 'checkout') {
-    const url = await checkoutSessionUrl(createdUser, String(parsed.data.packId || ''));
-    if (!url) return NextResponse.json({ error: 'Checkout is unavailable.' }, { status: 400 });
-    return NextResponse.json({ stripeUrl: url });
+    return checkoutResponse(result.user, parsed.data.packId);
   }
 
   return NextResponse.json({ redirect: '/dashboard' });
 }
 
 export async function signOut(request: Request): Promise<Response> {
-  const user = await getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const user = await requireUser();
   await logActivity(user.id, ActivityType.SIGN_OUT, clientIp(request));
   clearSession();
   return NextResponse.json({ ok: true });
 }
 
-export async function session(request: Request): Promise<Response> {
-  const user = await getUser();
+export async function session(): Promise<Response> {
+  const user = await optionalUser();
   if (!user) return NextResponse.json(null);
   return NextResponse.json(await publicUser(user));
-}
-
-export async function publicUser(user: NonNullable<Awaited<ReturnType<typeof getUser>>>) {
-  const inviteCode = user.inviteCode || (await ensureUserInviteCode(user.id));
-  const { passwordHash, ...publicFields } = user;
-  return { ...publicFields, inviteCode };
 }
 
 const signupCodeSchema = z.object({
@@ -197,6 +115,8 @@ const signupCodeSchema = z.object({
 });
 
 export async function signupCode(request: Request): Promise<Response> {
+  // Stricter origin policy for mail-sending endpoint (frozen): the Origin host
+  // must be the proxied host, an explicit x-forwarded-host, or BASE_URL.
   const origin = request.headers.get('origin');
   const allowed = new Set<string>();
   const forwardedHost = request.headers.get('x-forwarded-host');
@@ -233,8 +153,4 @@ export async function signupCode(request: Request): Promise<Response> {
   } catch {
     return NextResponse.json({ error: 'Email verification is temporarily unavailable.' }, { status: 503 });
   }
-}
-
-export function clientIp(request: Request) {
-  return request.headers.get('x-real-ip') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
 }

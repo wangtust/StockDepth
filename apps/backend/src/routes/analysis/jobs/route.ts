@@ -1,22 +1,9 @@
-import { lockBillingAccounts, mutateCredits } from '@core/server/credits-ledger';
-import { ModelSelectionError, pinModelVersions } from '@core/analysis/model-versions';
-import { analysisDateSchema } from '@core/analysis/date-validation';
-import { publicAnalysisJob } from '@core/analysis/public-job';
-import { ensureInstrument } from '@core/market/catalogue';
-import { getJobsPage } from '@core/analysis/jobs-page';
-import { RequestTiming } from '@core/http/request-timing';
-import { and, eq, isNull } from 'drizzle-orm';
-import { randomUUID } from 'node:crypto';
-import { NextResponse } from '@/http';
 import { z } from 'zod';
-import { getUser } from '@/auth';
-import { db } from '@core/db/drizzle';
-import {
-  llmModelConfigs,
-  analysisJobs,
-} from '@core/db/schema';
-import { getDepthCreditCostFromDb } from '@core/analysis/pricing-server';
-import { normalizeTicker } from '@core/market/tickers';
+import { analysisDateSchema } from '@core/analysis/date-validation';
+import { RequestTiming } from '@core/http/request-timing';
+import { NextResponse } from '@/http';
+import { requireUser } from '@/guards';
+import * as analysisJobs from '@/services/analysis-jobs';
 
 const createJobSchema = z.object({
   ticker: z.string().trim().min(1).max(40),
@@ -30,45 +17,22 @@ const createJobSchema = z.object({
   deepModelConfigId: z.number().int().positive().optional()
 });
 
-function today() {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Hong_Kong',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).formatToParts(new Date());
-  const value = (type: string) =>
-    parts.find((part) => part.type === type)?.value || '';
-  return `${value('year')}-${value('month')}-${value('day')}`;
-}
-
 export async function GET(request: Request) {
   const timing = new RequestTiming();
-  const currentUser = await timing.measure('auth', () => getCurrentUserFromSession());
-  if (currentUser instanceof NextResponse) return currentUser;
+  const user = await timing.measure('auth', () => requireUser());
   const raw = new URL(request.url).searchParams.get('before');
   const before = raw === null ? undefined : Number(raw);
   if (before !== undefined && (!Number.isSafeInteger(before) || before <= 0)) {
     return NextResponse.json({ error: 'Invalid cursor' }, { status: 400 });
   }
-  const payload = await timing.measure('jobs', () => getJobsPage(currentUser.id, before));
+  const payload = await timing.measure('jobs', () => analysisJobs.listJobs(user.id, before));
   return NextResponse.json(payload, { headers: { ...timing.headers(), 'Cache-Control': 'private, no-store' } });
 }
 
 export async function POST(request: Request) {
-  try { return await enqueueJob(request); }
-  catch (error) {
-    if (error instanceof ModelSelectionError) return NextResponse.json({error:error.message},{status:400});
-    throw error;
-  }
-}
-
-async function enqueueJob(request: Request) {
-  const currentUser = await getCurrentUserFromSession();
-  if (currentUser instanceof NextResponse) {
-    return currentUser;
-  }
-
+  const user = await requireUser();
+  // Frozen behavior: malformed JSON rejects here and surfaces as a 500 via the
+  // global handler (the pre-refactor route rethrew non-ModelSelectionError too).
   const parsed = createJobSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json(
@@ -76,73 +40,9 @@ async function enqueueJob(request: Request) {
       { status: 400 }
     );
   }
-
-  const data = parsed.data;
-  const ticker = normalizeTicker(data.ticker);
-  const tradeDate = data.tradeDate || today();
-  const creditCost = await getDepthCreditCostFromDb(data.depth);
-  const quickId = data.quickModelConfigId ?? data.modelConfigId;
-  const deepId = data.deepModelConfigId ?? data.modelConfigId;
-  if (!quickId || !deepId) return NextResponse.json({ error: 'Select both Quick and Deep models.' }, { status: 400 });
-  const [quickConfig] = await db.select().from(llmModelConfigs)
-    .where(and(eq(llmModelConfigs.id, quickId), eq(llmModelConfigs.isActive, true), isNull(llmModelConfigs.retiredAt), isNull(llmModelConfigs.unavailableReason), eq(llmModelConfigs.quickEnabled, true))).limit(1);
-  const [deepConfig] = await db.select().from(llmModelConfigs)
-    .where(and(eq(llmModelConfigs.id, deepId), eq(llmModelConfigs.isActive, true), isNull(llmModelConfigs.retiredAt), isNull(llmModelConfigs.unavailableReason), eq(llmModelConfigs.deepEnabled, true))).limit(1);
-
-  if (!quickConfig || !deepConfig) {
-    return NextResponse.json(
-      { error: 'The selected model is unavailable. Select another active model.' },
-      { status: 400 }
-    );
+  const result = await analysisJobs.createAnalysisJob(user.id, parsed.data);
+  if (result.status === 'failed') {
+    return NextResponse.json({ error: result.message }, { status: result.httpStatus });
   }
-  const job = await db.transaction(async (tx) => {
-    const [account] = await lockBillingAccounts(tx,[currentUser.id]);
-    if (!account || account.analysisCredits < creditCost) return null;
-    const pinned = await pinModelVersions(tx,quickConfig,deepConfig);
-
-    const instrument = await ensureInstrument(ticker, tx);
-    const [createdJob] = await tx
-      .insert(analysisJobs)
-      .values({
-        runId: `saas-job-${randomUUID()}`,
-        userId: currentUser.id,
-        ticker,
-        instrumentId: instrument.id,
-        tradeDate,
-        realtimeData: data.realtimeData,
-        language: data.language,
-        depth: data.depth,
-        analysts: JSON.stringify(data.analysts),
-        ...pinned,
-        chargedCredits: creditCost,
-        status: 'queued'
-      })
-      .returning();
-
-    const charged = await mutateCredits(tx,{userId:currentUser.id,jobId:createdJob.id,amount:-creditCost,
-      reason:'analysis_job_created',operationKey:`analysis-charge:${createdJob.id}`});
-
-    return {
-      ...createdJob,
-      creditCost,
-      remainingCredits: charged.balance
-    };
-  });
-
-  if (!job) {
-    return NextResponse.json(
-      { error: `Not enough analysis credits. This depth costs ${creditCost} credits.` },
-      { status: 402 }
-    );
-  }
-
-  return NextResponse.json({ job: publicAnalysisJob(job) }, { status: 201 });
-}
-
-async function getCurrentUserFromSession() {
-  const currentUser = await getUser();
-  if (!currentUser) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-  return currentUser;
+  return NextResponse.json({ job: result.job }, { status: 201 });
 }

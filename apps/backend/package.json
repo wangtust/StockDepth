@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx src/server.ts",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test": "TSX_TSCONFIG_PATH=\"$PWD/tsconfig.json\" ../../apps/workers/node_modules/.bin/tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@stockdepth/core": "workspace:*",

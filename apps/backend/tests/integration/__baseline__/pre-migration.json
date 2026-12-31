@@ -1,0 +1,770 @@
+[
+  {
+    "key": "health",
+    "method": "GET",
+    "path": "/api/health",
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "ready",
+    "method": "GET",
+    "path": "/api/health/ready",
+    "status": 200,
+    "body": {
+      "ok": true
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    }
+  },
+  {
+    "key": "not-found",
+    "method": "GET",
+    "path": "/api/nope",
+    "status": 404,
+    "body": {
+      "error": "Not found"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "auth-session-anon",
+    "method": "GET",
+    "path": "/api/auth/session",
+    "status": 200,
+    "body": null,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "auth-signin-wrong",
+    "method": "POST",
+    "path": "/api/auth/sign-in",
+    "status": 401,
+    "body": {
+      "error": "Invalid email or password. Please try again.",
+      "email": "ghost@example.com"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "auth-signin-invalid",
+    "method": "POST",
+    "path": "/api/auth/sign-in",
+    "status": 400,
+    "body": {
+      "error": "Invalid sign-in request."
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "auth-signin-cross-origin",
+    "method": "POST",
+    "path": "/api/auth/sign-in",
+    "status": 403,
+    "body": {
+      "error": "Invalid origin"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "auth-signout-anon",
+    "method": "POST",
+    "path": "/api/auth/sign-out",
+    "status": 401,
+    "body": {
+      "error": "Unauthorized"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "user-anon",
+    "method": "GET",
+    "path": "/api/user",
+    "status": 200,
+    "body": null,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "account-anon",
+    "method": "GET",
+    "path": "/api/account",
+    "status": 200,
+    "body": null,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "account-session",
+    "method": "GET",
+    "path": "/api/auth/session",
+    "status": 200,
+    "body": {
+      "id": 2,
+      "name": null,
+      "email": "w2-member-it@example.com",
+      "inviteCode": "FEOAEE",
+      "referredByUserId": null,
+      "role": "member",
+      "status": "active",
+      "createdAt": "2026-12-31T03:00:10.193Z",
+      "updatedAt": "2026-12-31T03:00:10.193Z",
+      "deletedAt": null,
+      "analysisCredits": 100,
+      "stripeCustomerId": null,
+      "stripeSubscriptionId": null,
+      "stripeProductId": null,
+      "planName": null,
+      "subscriptionStatus": null
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "account-user",
+    "method": "GET",
+    "path": "/api/user",
+    "status": 200,
+    "body": {
+      "id": 2,
+      "name": null,
+      "email": "w2-member-it@example.com",
+      "inviteCode": "FEOAEE",
+      "referredByUserId": null,
+      "role": "member",
+      "status": "active",
+      "createdAt": "2026-12-31T03:00:10.193Z",
+      "updatedAt": "2026-12-30T19:00:11.704Z",
+      "deletedAt": null,
+      "analysisCredits": 100,
+      "stripeCustomerId": null,
+      "stripeSubscriptionId": null,
+      "stripeProductId": null,
+      "planName": null,
+      "subscriptionStatus": null
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "account-me",
+    "method": "GET",
+    "path": "/api/account",
+    "status": 200,
+    "body": {
+      "id": 2,
+      "name": null,
+      "email": "w2-member-it@example.com",
+      "inviteCode": "FEOAEE",
+      "referredByUserId": null,
+      "role": "member",
+      "status": "active",
+      "createdAt": "2026-12-31T03:00:10.193Z",
+      "updatedAt": "2026-12-30T19:00:11.704Z",
+      "deletedAt": null,
+      "analysisCredits": 100,
+      "stripeCustomerId": null,
+      "stripeSubscriptionId": null,
+      "stripeProductId": null,
+      "planName": null,
+      "subscriptionStatus": null
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "account-activity",
+    "method": "GET",
+    "path": "/api/account/activity",
+    "status": 200,
+    "body": {
+      "logs": [
+        {
+          "id": 1,
+          "action": "SIGN_IN",
+          "timestamp": "2026-12-30T19:00:11.588Z",
+          "ipAddress": "unknown",
+          "userName": null
+        }
+      ]
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "account-update-invalid",
+    "method": "POST",
+    "path": "/api/account/update",
+    "status": 200,
+    "body": {
+      "error": "Name is required"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "account-password-invalid",
+    "method": "POST",
+    "path": "/api/account/password",
+    "status": 200,
+    "body": {
+      "error": "Too small: expected string to have >=8 characters"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "account-delete-invalid",
+    "method": "POST",
+    "path": "/api/account/delete",
+    "status": 200,
+    "body": {
+      "error": "Too small: expected string to have >=8 characters"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "analysis-jobs-list",
+    "method": "GET",
+    "path": "/api/analysis/jobs",
+    "status": 200,
+    "body": {
+      "credits": 100,
+      "pricing": {
+        "1": 1,
+        "3": 3,
+        "5": 5
+      },
+      "models": [],
+      "jobs": [],
+      "nextCursor": null
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "private, no-store"
+    }
+  },
+  {
+    "key": "analysis-jobs-deleted",
+    "method": "GET",
+    "path": "/api/analysis/jobs/deleted",
+    "status": 200,
+    "body": {
+      "jobs": []
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "analysis-job-detail-404",
+    "method": "GET",
+    "path": "/api/analysis/jobs/999999",
+    "status": 404,
+    "body": {
+      "error": "Not found"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "analysis-job-create-invalid",
+    "method": "POST",
+    "path": "/api/analysis/jobs",
+    "status": 400,
+    "body": {
+      "error": "Invalid input"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "analysis-job-create-nomodel",
+    "method": "POST",
+    "path": "/api/analysis/jobs",
+    "status": 400,
+    "body": {
+      "error": "Select both Quick and Deep models."
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "analysis-jobs-anon",
+    "method": "GET",
+    "path": "/api/analysis/jobs",
+    "status": 401,
+    "body": {
+      "error": "Unauthorized"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "market-instruments",
+    "method": "GET",
+    "path": "/api/market/instruments",
+    "status": 200,
+    "body": {
+      "instruments": [],
+      "nextCursor": null
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "market-instrument-404",
+    "method": "GET",
+    "path": "/api/market/instruments/999999",
+    "status": 404,
+    "body": {
+      "error": "Not found"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "market-decisions-404",
+    "method": "GET",
+    "path": "/api/market/instruments/999999/decisions",
+    "status": 404,
+    "body": {
+      "error": "Not found"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "market-instruments-anon",
+    "method": "GET",
+    "path": "/api/market/instruments",
+    "status": 401,
+    "body": {
+      "error": "Unauthorized"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "paper-overview",
+    "method": "GET",
+    "path": "/api/paper",
+    "status": 200,
+    "body": {
+      "credits": 100,
+      "portfolio": null,
+      "hasActiveAnalysisRuns": false,
+      "watchlist": [],
+      "pricing": {
+        "1": 1,
+        "3": 3,
+        "5": 5
+      },
+      "defaultModel": null,
+      "positions": [],
+      "trades": [],
+      "analysisRuns": []
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "private, no-store"
+    }
+  },
+  {
+    "key": "paper-portfolio-invalid",
+    "method": "POST",
+    "path": "/api/paper/portfolio",
+    "status": 400,
+    "body": {
+      "error": "Too small: expected number to be >0"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "paper-settings-invalid",
+    "method": "PATCH",
+    "path": "/api/paper/portfolio/settings",
+    "status": 400,
+    "body": {
+      "error": "Invalid input: expected number, received NaN"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "paper-trades-invalid",
+    "method": "POST",
+    "path": "/api/paper/trades",
+    "status": 400,
+    "body": {
+      "error": "Invalid input: expected number, received NaN"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "paper-watchlist-delete-invalid",
+    "method": "DELETE",
+    "path": "/api/paper/watchlist?id=abc",
+    "status": 400,
+    "body": {
+      "error": "Invalid watchlist item."
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "paper-anon",
+    "method": "GET",
+    "path": "/api/paper",
+    "status": 401,
+    "body": {
+      "error": "Unauthorized"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "private, no-store"
+    }
+  },
+  {
+    "key": "admin-overview",
+    "method": "GET",
+    "path": "/api/admin/overview",
+    "status": 200,
+    "body": {
+      "userCount": 2,
+      "activeUserCount": [
+        {
+          "count": 2
+        }
+      ],
+      "jobStatusRows": [],
+      "creditRows": [
+        {
+          "totalCredits": 600
+        }
+      ],
+      "recentFailures": [],
+      "recentAuditLogs": []
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "admin-users",
+    "method": "GET",
+    "path": "/api/admin/users",
+    "status": 200,
+    "body": {
+      "rows": [
+        {
+          "id": 2,
+          "name": null,
+          "email": "w2-member-it@example.com",
+          "role": "member",
+          "status": "active",
+          "createdAt": "2026-12-31T03:00:10.193Z",
+          "analysisCredits": 100,
+          "inviteCode": "FEOAEE"
+        },
+        {
+          "id": 1,
+          "name": null,
+          "email": "w2-admin-it@example.com",
+          "role": "super_admin",
+          "status": "active",
+          "createdAt": "2026-12-31T03:00:10.105Z",
+          "analysisCredits": 500,
+          "inviteCode": null
+        }
+      ]
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "admin-accounts",
+    "method": "GET",
+    "path": "/api/admin/accounts",
+    "status": 200,
+    "body": {
+      "rows": [
+        {
+          "id": 2,
+          "name": null,
+          "email": "w2-member-it@example.com",
+          "inviteCode": "FEOAEE",
+          "analysisCredits": 100,
+          "planName": null,
+          "subscriptionStatus": null,
+          "createdAt": "2026-12-31T03:00:10.193Z",
+          "jobCount": 0
+        },
+        {
+          "id": 1,
+          "name": null,
+          "email": "w2-admin-it@example.com",
+          "inviteCode": null,
+          "analysisCredits": 500,
+          "planName": null,
+          "subscriptionStatus": null,
+          "createdAt": "2026-12-31T03:00:10.105Z",
+          "jobCount": 0
+        }
+      ]
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "admin-jobs",
+    "method": "GET",
+    "path": "/api/admin/jobs",
+    "status": 200,
+    "body": {
+      "rows": [],
+      "nextCursor": null
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "admin-jobs-activity",
+    "method": "GET",
+    "path": "/api/admin/jobs/activity",
+    "status": 200,
+    "body": {
+      "total": 0,
+      "updated_at": null,
+      "active": 0
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "private, no-store"
+    }
+  },
+  {
+    "key": "admin-models",
+    "method": "GET",
+    "path": "/api/admin/models",
+    "status": 200,
+    "body": {
+      "configs": [
+        {
+          "id": 1,
+          "currentVersionId": 1,
+          "name": "Qwen DashScope Singapore",
+          "quickEnabled": true,
+          "deepEnabled": true,
+          "isDefault": false,
+          "isActive": false,
+          "unavailableReason": null,
+          "unavailableAt": null,
+          "availabilityCheckedAt": null,
+          "retiredAt": null,
+          "createdAt": "2026-12-31T03:00:09.698Z",
+          "updatedAt": "2026-12-31T03:00:09.698Z",
+          "provider": "qwen",
+          "baseUrl": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+          "modelName": "qwen-plus",
+          "modelOptions": {},
+          "inputPrice": null,
+          "cachePrice": null,
+          "outputPrice": null,
+          "modelVersionId": 1,
+          "apiKeyMasked": "configured"
+        }
+      ]
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "admin-system",
+    "method": "GET",
+    "path": "/api/admin/system",
+    "status": 200,
+    "body": {
+      "jobStatusRows": [],
+      "recentRunningJobs": [],
+      "serviceStatuses": [
+        "offline",
+        "offline",
+        "offline",
+        "offline"
+      ],
+      "concurrencySettings": {
+        "key": "analysis_worker",
+        "systemConcurrency": 200,
+        "userConcurrency": 5,
+        "updatedAt": "2026-12-31T03:00:09.698Z"
+      },
+      "apiPort": 1,
+      "webPort": 3000
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "admin-pricing",
+    "method": "GET",
+    "path": "/api/admin/pricing",
+    "status": 200,
+    "body": {
+      "rows": [
+        {
+          "depth": 1,
+          "label": "Shallow",
+          "creditCost": 1,
+          "updatedAt": "2026-12-31T03:00:09.698Z"
+        },
+        {
+          "depth": 3,
+          "label": "Medium",
+          "creditCost": 3,
+          "updatedAt": "2026-12-31T03:00:09.698Z"
+        },
+        {
+          "depth": 5,
+          "label": "Deep",
+          "creditCost": 5,
+          "updatedAt": "2026-12-31T03:00:09.698Z"
+        }
+      ]
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "admin-job-detail-404",
+    "method": "GET",
+    "path": "/api/admin/jobs/999999",
+    "status": 404,
+    "body": {
+      "error": "Not found"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "admin-overview-anon",
+    "method": "GET",
+    "path": "/api/admin/overview",
+    "status": 403,
+    "body": {
+      "error": "Forbidden"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "admin-users-member",
+    "method": "GET",
+    "path": "/api/admin/users",
+    "status": 403,
+    "body": {
+      "error": "Forbidden"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "stripe-checkout-anon",
+    "method": "POST",
+    "path": "/api/stripe/checkout",
+    "status": 401,
+    "body": {
+      "error": "Unauthorized"
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "stripe-checkout-member",
+    "method": "POST",
+    "path": "/api/stripe/checkout",
+    "status": 503,
+    "body": {
+      "error": "Payments are not configured."
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "stripe-webhook",
+    "method": "POST",
+    "path": "/api/stripe/webhook",
+    "status": 503,
+    "body": {
+      "error": "Payments are not configured."
+    },
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    }
+  },
+  {
+    "key": "stripe-checkout-get-nosession",
+    "method": "GET",
+    "path": "/api/stripe/checkout",
+    "status": 303,
+    "body": null,
+    "headers": {
+      "content-type": "text/plain; charset=UTF-8",
+      "location": "http://localhost:3102/pricing"
+    }
+  }
+]

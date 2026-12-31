@@ -1,41 +1,22 @@
-import { and, eq } from 'drizzle-orm';
 import { NextResponse } from '@/http';
-import { requirePlatformAdminForApi } from '@/services/admin';
-import { db } from '@core/db/drizzle';
-import { analysisModelCalls, analysisReports, paperAnalysisRuns, paperModelCalls } from '@core/db/schema';
+import { requireAdmin } from '@/guards';
 import { RequestTiming } from '@core/http/request-timing';
+import * as adminData from '@/services/admin-data';
 
+// Keeps RequestTiming (frozen 200 carries timing.headers()) and the manual
+// id → 404 check (an invalid id is a frozen 404, not a zod 400). The call /
+// report queries moved to the service.
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const timing = new RequestTiming();
-  const admin = await timing.measure('auth', () => requirePlatformAdminForApi());
-  if (admin instanceof NextResponse) return admin;
+  await timing.measure('auth', () => requireAdmin());
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id) || id <= 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   const reportKey = new URL(request.url).searchParams.get('report');
   if (reportKey !== null) {
-    const [report] = await timing.measure('report', () => db.select({
-      id: analysisReports.id, reportKey: analysisReports.reportKey, content: analysisReports.content
-    }).from(analysisReports).where(and(eq(analysisReports.jobId, id), eq(analysisReports.reportKey, reportKey))).limit(1));
+    const report = await timing.measure('report', () => adminData.getJobReport(id, reportKey));
     return report ? NextResponse.json({ report }, { headers: timing.headers() })
       : NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
-  const calls = await timing.measure('calls', () => db.select({
-    callId: analysisModelCalls.callId, agent: analysisModelCalls.agent, model: analysisModelCalls.model,
-    role: analysisModelCalls.role, provider: analysisModelCalls.provider, modelConfigId: analysisModelCalls.modelConfigId,
-    modelVersionId: analysisModelCalls.modelVersionId, costCurrency: analysisModelCalls.costCurrency,
-    inputTokens: analysisModelCalls.inputTokens, outputTokens: analysisModelCalls.outputTokens,
-    cachedInputTokens: analysisModelCalls.cachedInputTokens, pricingSnapshot: analysisModelCalls.pricingSnapshot,
-    estimatedCost: analysisModelCalls.estimatedCost, costComplete: analysisModelCalls.costComplete,
-    isRetry: analysisModelCalls.isRetry
-  }).from(analysisModelCalls).where(eq(analysisModelCalls.jobId, id)).orderBy(analysisModelCalls.startedAt));
-  const paperCalls = await timing.measure('paper_calls', () => db.select({
-    callId: paperModelCalls.callId, model: paperModelCalls.model, provider: paperModelCalls.provider,
-    modelConfigId: paperModelCalls.modelConfigId, status: paperModelCalls.status,
-    modelVersionId: paperModelCalls.modelVersionId, costCurrency: paperModelCalls.costCurrency,
-    inputTokens: paperModelCalls.inputTokens, outputTokens: paperModelCalls.outputTokens,
-    cachedInputTokens: paperModelCalls.cachedInputTokens, pricingSnapshot: paperModelCalls.pricingSnapshot,
-    estimatedCost: paperModelCalls.estimatedCost, costComplete: paperModelCalls.costComplete,
-  }).from(paperModelCalls).innerJoin(paperAnalysisRuns, eq(paperAnalysisRuns.id, paperModelCalls.paperRunId))
-    .where(eq(paperAnalysisRuns.analysisJobId, id)).orderBy(paperModelCalls.createdAt));
+  const { calls, paperCalls } = await timing.measure('calls', () => adminData.getJobCallDetails(id));
   return NextResponse.json({ calls, paperCalls }, { headers: timing.headers() });
 }

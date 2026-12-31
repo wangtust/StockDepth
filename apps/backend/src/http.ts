@@ -68,11 +68,8 @@ export function attach(response: Response): Response {
   });
 }
 
-export class ApiError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
-  }
-}
+// ApiError is now a legacy alias of the canonical AppError hierarchy (src/errors.ts).
+export { ApiError } from './errors';
 
 export function unauthorized() {
   return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

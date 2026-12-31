@@ -1,9 +1,7 @@
-import { and, eq } from 'drizzle-orm';
 import { NextResponse } from '@/http';
 import { z } from 'zod';
-import { db } from '@core/db/drizzle';
-import { getUser } from '@/auth';
-import { paperPortfolios } from '@core/db/schema';
+import { requireUser } from '@/guards';
+import * as paper from '@/services/paper';
 
 const settingsSchema = z.object({
   portfolioId: z.coerce.number().int().positive(),
@@ -11,11 +9,7 @@ const settingsSchema = z.object({
 });
 
 export async function PATCH(request: Request) {
-  const currentUser = await getUser();
-  if (!currentUser) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
+  const user = await requireUser();
   const parsed = settingsSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json(
@@ -23,25 +17,6 @@ export async function PATCH(request: Request) {
       { status: 400 }
     );
   }
-
-  const [portfolio] = await db
-    .update(paperPortfolios)
-    .set({
-      autoTradeEnabled: parsed.data.autoTradeEnabled,
-      updatedAt: new Date()
-    })
-    .where(
-      and(
-        eq(paperPortfolios.id, parsed.data.portfolioId),
-        eq(paperPortfolios.userId, currentUser.id),
-        eq(paperPortfolios.status, 'active')
-      )
-    )
-    .returning();
-
-  if (!portfolio) {
-    return NextResponse.json({ error: 'Portfolio not found.' }, { status: 404 });
-  }
-
+  const portfolio = await paper.updatePortfolioSettings(user.id, parsed.data);
   return NextResponse.json({ portfolio });
 }

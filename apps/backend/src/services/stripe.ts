@@ -11,12 +11,33 @@ import {
 import { db } from '@core/db/drizzle';
 import { eq } from 'drizzle-orm';
 import { getCreditPack } from '@core/payments/credit-packs';
+import { log } from '../logger';
 
 type BillingUser = NonNullable<Awaited<ReturnType<typeof getUser>>>;
 
-export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2025-04-30.basil'
-});
+export function isStripeConfigured() {
+  const key = process.env.STRIPE_SECRET_KEY;
+  return Boolean(key && key.startsWith('sk_') && !key.includes('placeholder'));
+}
+
+/**
+ * Lazily constructed Stripe client. Constructing without a key throws, which
+ * used to crash module load and take the whole backend down when Stripe is
+ * not configured; every call site is either gated by isStripeConfigured() or
+ * sits inside an error path that degrades to the frozen wire behavior.
+ */
+let stripeClient: Stripe | undefined;
+export function getStripe(): Stripe {
+  if (!stripeClient) {
+    if (!isStripeConfigured()) {
+      throw new Error('Stripe is not configured.');
+    }
+    stripeClient = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+      apiVersion: '2025-04-30.basil'
+    });
+  }
+  return stripeClient;
+}
 
 const fallbackProducts = [
   {
@@ -38,11 +59,6 @@ const fallbackPrices = [
   }
 ];
 
-export function isStripeConfigured() {
-  const key = process.env.STRIPE_SECRET_KEY;
-  return Boolean(key && key.startsWith('sk_') && !key.includes('placeholder'));
-}
-
 export function getAppBaseUrl() {
   return (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
 }
@@ -61,7 +77,7 @@ export async function checkoutSessionUrl(
     return null;
   }
 
-  const session = await stripe.checkout.sessions.create({
+  const session = await getStripe().checkout.sessions.create({
     payment_method_types: ['card'],
     line_items: [
       {
@@ -157,17 +173,17 @@ export async function createCustomerPortalSession(user: BillingUser) {
   }
 
   let configuration: Stripe.BillingPortal.Configuration;
-  const configurations = await stripe.billingPortal.configurations.list();
+  const configurations = await getStripe().billingPortal.configurations.list();
 
   if (configurations.data.length > 0) {
     configuration = configurations.data[0];
   } else {
-    const product = await stripe.products.retrieve(user.stripeProductId);
+    const product = await getStripe().products.retrieve(user.stripeProductId);
     if (!product.active) {
       throw new Error("Account's product is not active in Stripe");
     }
 
-    const prices = await stripe.prices.list({
+    const prices = await getStripe().prices.list({
       product: product.id,
       active: true
     });
@@ -175,7 +191,7 @@ export async function createCustomerPortalSession(user: BillingUser) {
       throw new Error("No active prices found for the account's product");
     }
 
-    configuration = await stripe.billingPortal.configurations.create({
+    configuration = await getStripe().billingPortal.configurations.create({
       business_profile: {
         headline: 'Manage your subscription'
       },
@@ -212,7 +228,7 @@ export async function createCustomerPortalSession(user: BillingUser) {
     });
   }
 
-  return stripe.billingPortal.sessions.create({
+  return getStripe().billingPortal.sessions.create({
     customer: user.stripeCustomerId,
     return_url: `${getAppBaseUrl()}/dashboard`,
     configuration: configuration.id
@@ -229,7 +245,7 @@ export async function handleSubscriptionChange(
   const user = await getUserByStripeCustomerId(customerId);
 
   if (!user) {
-    console.error('User not found for Stripe customer:', customerId);
+    log('warn', 'stripe_subscription_customer_not_found', { customerId });
     return;
   }
 
@@ -256,7 +272,7 @@ export async function getStripePrices() {
     return fallbackPrices;
   }
 
-  const prices = await stripe.prices.list({
+  const prices = await getStripe().prices.list({
     expand: ['data.product'],
     active: true,
     type: 'one_time'
@@ -278,7 +294,7 @@ export async function getStripeProducts() {
     return fallbackProducts;
   }
 
-  const products = await stripe.products.list({
+  const products = await getStripe().products.list({
     active: true,
     expand: ['data.default_price']
   });

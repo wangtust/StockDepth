@@ -2,9 +2,11 @@ import { getUser, setSession } from '@/auth';
 import { NextResponse } from '@/http';
 import {
   applyCreditPurchaseFromCheckoutSession,
+  getStripe,
   getAppBaseUrl,
-  stripe
+  isStripeConfigured
 } from '@/services/stripe';
+import { log } from '@/logger';
 import { db } from '@core/db/drizzle';
 import { users } from '@core/db/schema';
 import { eq } from 'drizzle-orm';
@@ -18,7 +20,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const session = await stripe.checkout.sessions.retrieve(sessionId, {
+    const session = await getStripe().checkout.sessions.retrieve(sessionId, {
       expand: ['customer'],
     });
 
@@ -42,7 +44,7 @@ export async function GET(request: Request) {
     await setSession(user[0]);
     return NextResponse.redirect(new URL('/dashboard/analysis?credits=added', getAppBaseUrl()));
   } catch (error) {
-    console.error('Error handling successful checkout:', error);
+    log('error', 'stripe_checkout_success_handler_failed', { error });
     return NextResponse.redirect(new URL('/pricing?checkout=error', getAppBaseUrl()));
   }
 }
@@ -50,6 +52,12 @@ export async function GET(request: Request) {
 export async function POST(request: Request): Promise<Response> {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  // Degraded mode: without payment configuration return a clear 503 instead
+  // of attempting provider calls (the backend must boot and serve everything
+  // else without Stripe keys).
+  if (!isStripeConfigured()) {
+    return NextResponse.json({ error: 'Payments are not configured.' }, { status: 503 });
+  }
   const body = await request.json().catch(() => null) as { packId?: string } | null;
   const packId = String(body?.packId || '');
   const { checkoutSessionUrl } = await import('@/services/stripe');

@@ -1,21 +1,9 @@
-import { and, desc, eq, isNotNull } from 'drizzle-orm';
 import { NextResponse } from '@/http';
-import { getUser } from '@/auth';
-import { db } from '@core/db/drizzle';
-import { analysisJobs } from '@core/db/schema';
+import { requireUser } from '@/guards';
+import * as analysisJobs from '@/services/analysis-jobs';
 
 export async function GET() {
-  const user = await getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const jobs = await db.select({
-    id: analysisJobs.id,
-    ticker: analysisJobs.ticker,
-    tradeDate: analysisJobs.tradeDate,
-    status: analysisJobs.status,
-    hiddenAt: analysisJobs.hiddenAt
-  }).from(analysisJobs)
-    .where(and(eq(analysisJobs.userId, user.id), isNotNull(analysisJobs.hiddenAt)))
-    .orderBy(desc(analysisJobs.hiddenAt))
-    .limit(50);
+  const user = await requireUser();
+  const jobs = await analysisJobs.listDeletedJobs(user.id);
   return NextResponse.json({ jobs });
 }

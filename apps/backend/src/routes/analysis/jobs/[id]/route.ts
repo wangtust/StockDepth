@@ -1,22 +1,15 @@
-import { resumptionHistory } from '@core/analysis/resumption-history';
-import { jobModelFields } from '@core/analysis/job-models';
-import { RequestTiming } from '@core/http/request-timing';
-import { and, eq, isNull, sql } from 'drizzle-orm';
-import { NextResponse } from '@/http';
-import { getUser } from '@/auth';
-import { db } from '@core/db/drizzle';
-import { analysisJobs, analysisReports } from '@core/db/schema';
 import { createHash } from 'node:crypto';
+import { RequestTiming } from '@core/http/request-timing';
+import { NextResponse } from '@/http';
+import { requireUser } from '@/guards';
+import * as analysisJobs from '@/services/analysis-jobs';
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const timing = new RequestTiming();
-  const currentUser = await timing.measure('auth', () => getUser());
-  if (!currentUser) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const user = await timing.measure('auth', () => requireUser());
 
   const id = Number((await params).id);
   if (!Number.isInteger(id)) {
@@ -26,13 +19,7 @@ export async function GET(
   const reportKey = new URL(request.url).searchParams.get('report');
   if (reportKey !== null) {
     if (!reportKey || reportKey.length > 80) return NextResponse.json({ error: 'Invalid report' }, { status: 400 });
-    const [report] = await timing.measure('report', () => db.select({
-      id: analysisReports.id, reportKey: analysisReports.reportKey,
-      title: analysisReports.title, content: analysisReports.content
-    }).from(analysisReports).innerJoin(analysisJobs, eq(analysisJobs.id, analysisReports.jobId))
-      .where(and(eq(analysisJobs.id, id), eq(analysisJobs.userId, currentUser.id),
-        isNull(analysisJobs.hiddenAt), eq(analysisReports.userId, currentUser.id),
-        eq(analysisReports.reportKey, reportKey))).limit(1));
+    const report = await timing.measure('report', () => analysisJobs.findJobReport(user.id, id, reportKey));
     if (!report) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     // Authorize every read, including conditional reads. Hash the complete public
     // representation so title/content changes cannot reuse an old response.
@@ -45,42 +32,7 @@ export async function GET(
     return new NextResponse(body, { headers: { ...headers, 'Content-Type': 'application/json' } });
   }
 
-  const [job] = await timing.measure('job', () => db
-    .select({
-      id: analysisJobs.id, ticker: analysisJobs.ticker, status: analysisJobs.status,
-      quickModelConfigId: jobModelFields.quickModelConfigId, deepModelConfigId: jobModelFields.deepModelConfigId,
-      quickModelVersionId: analysisJobs.quickModelVersionId, deepModelVersionId: analysisJobs.deepModelVersionId,
-      configurationState: analysisJobs.configurationState, chargedCredits: analysisJobs.chargedCredits,
-      externalStatus: analysisJobs.externalStatus, errorMessage: analysisJobs.errorMessage,
-      visibility: analysisJobs.visibility, publicId: analysisJobs.publicId,
-      hiddenAt: analysisJobs.hiddenAt,
-      startedAt: analysisJobs.startedAt, completedAt: analysisJobs.completedAt,
-      updatedAt: analysisJobs.updatedAt, inputTokens: analysisJobs.inputTokens,
-      outputTokens: analysisJobs.outputTokens, totalTokens: analysisJobs.totalTokens,
-      tokenUsageComplete: analysisJobs.tokenUsageComplete,
-      reports: sql`coalesce((select json_agg(json_build_object('id', r.id, 'reportKey', r.report_key,
-        'title', r.title, 'updatedAt', r.updated_at at time zone 'UTC') order by r.id)
-        from analysis_reports r where r.job_id = analysis_jobs.id and r.user_id = ${currentUser.id}), '[]'::json)`,
-      resumptions: resumptionHistory(currentUser.id),
-      calls: sql`coalesce((select json_agg(json_build_object('callId', c.call_id, 'agent', c.agent,
-        'model', c.model, 'role', c.role, 'provider', c.provider, 'modelConfigId', c.model_config_id,
-        'modelVersionId', c.model_version_id, 'costCurrency', c.cost_currency,
-        'status', c.status, 'startedAt', c.started_at,
-        'endedAt', c.ended_at, 'inputTokens', c.input_tokens,
-        'outputTokens', c.output_tokens, 'totalTokens', c.total_tokens, 'cachedInputTokens', c.cached_input_tokens,
-        'usageAvailable', c.usage_available, 'isRetry', c.is_retry, 'requestKind', c.request_kind)
-        order by c.started_at) from analysis_model_calls c where c.job_id = analysis_jobs.id), '[]'::json)`
-    })
-    .from(analysisJobs)
-    .where(
-      and(
-        eq(analysisJobs.id, id),
-        eq(analysisJobs.userId, currentUser.id),
-        isNull(analysisJobs.hiddenAt)
-      )
-    )
-    .limit(1));
-
+  const job = await timing.measure('job', () => analysisJobs.findJobDetail(user.id, id));
   if (!job) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
@@ -93,16 +45,12 @@ export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const user = await getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const user = await requireUser();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id) || id <= 0) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
-  const [job] = await db.update(analysisJobs)
-    .set({ hiddenAt: sql`coalesce(${analysisJobs.hiddenAt}, now())`, visibility:'private', publishedAt:null })
-    .where(and(eq(analysisJobs.id, id), eq(analysisJobs.userId, user.id)))
-    .returning({ id: analysisJobs.id });
-  if (!job) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  const deleted = await analysisJobs.deleteJob(user.id, id);
+  if (!deleted) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   return NextResponse.json({ success: true });
 }

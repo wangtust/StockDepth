@@ -1,23 +1,28 @@
 import Stripe from 'stripe';
 import {
   applyCreditPurchaseFromCheckoutSession,
+  getStripe,
   handleSubscriptionChange,
-  stripe
+  isStripeConfigured
 } from '@/services/stripe';
 import { NextResponse } from '@/http';
-
-const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET!;
+import { log } from '@/logger';
 
 export async function POST(request: Request) {
+  // Degraded mode: unconfigured payments answer 503 (Stripe retries later)
+  // instead of failing signature verification with a misleading 400.
+  if (!isStripeConfigured() || !process.env.STRIPE_WEBHOOK_SECRET) {
+    return NextResponse.json({ error: 'Payments are not configured.' }, { status: 503 });
+  }
   const payload = await request.text();
   const signature = request.headers.get('stripe-signature') as string;
 
   let event: Stripe.Event;
 
   try {
-    event = stripe.webhooks.constructEvent(payload, signature, webhookSecret);
+    event = getStripe().webhooks.constructEvent(payload, signature, process.env.STRIPE_WEBHOOK_SECRET);
   } catch (err) {
-    console.error('Webhook signature verification failed.', err);
+    log('warn', 'stripe_webhook_signature_failed', { error: err });
     return NextResponse.json(
       { error: 'Webhook signature verification failed.' },
       { status: 400 }
@@ -36,7 +41,7 @@ export async function POST(request: Request) {
       await handleSubscriptionChange(subscription);
       break;
     default:
-      console.log(`Unhandled event type ${event.type}`);
+      log('info', 'stripe_webhook_event_unhandled', { type: event.type });
   }
 
   return NextResponse.json({ received: true });

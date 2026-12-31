@@ -1,27 +1,21 @@
-import { eq, sql } from 'drizzle-orm';
-import { db } from '@core/db/drizzle';
-import { users } from '@core/db/schema';
-import { NextResponse } from '../http';
-import { getUser, clearSession } from '../auth';
-import { comparePasswords, hashPassword } from '../passwords';
-import { logActivity } from '../services/activity';
-import { publicUser } from './auth';
-import { ActivityType } from '@core/db/schema';
 import { z } from 'zod';
+import { NextResponse } from '../http';
+import { clearSession } from '../auth';
+import { requireUser, optionalUser } from '../guards';
+import { parseFormBody } from '../validate';
+import { publicUser } from '../services/authentication';
+import { updateProfile, changePassword, deleteAccount as deleteAccountService, listActivity, publicAccount } from '../services/account';
 
 export async function currentUser(): Promise<Response> {
-  const user = await getUser();
+  const user = await optionalUser();
   if (!user) return NextResponse.json(null);
   return NextResponse.json(await publicUser(user));
 }
 
 export async function currentAccount(): Promise<Response> {
-  const user = await getUser();
-  if (!user) {
-    return NextResponse.json(null);
-  }
-  const { passwordHash, ...account } = user;
-  return NextResponse.json(account);
+  const user = await optionalUser();
+  if (!user) return NextResponse.json(null);
+  return NextResponse.json(publicAccount(user));
 }
 
 const updateAccountSchema = z.object({
@@ -30,27 +24,12 @@ const updateAccountSchema = z.object({
 });
 
 export async function updateAccount(request: Request): Promise<Response> {
-  const user = await getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const parsed = updateAccountSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.issues[0].message });
-  }
-  const { name, email } = parsed.data;
-
-  try {
-    await Promise.all([
-      db.update(users).set({ name, email }).where(eq(users.id, user.id)),
-      logActivity(user.id, ActivityType.UPDATE_ACCOUNT)
-    ]);
-  } catch (error) {
-    if ((error as { code?: string }).code === '23505') {
-      return NextResponse.json({ error: 'That email is already registered.' }, { status: 409 });
-    }
-    throw error;
-  }
-
-  return NextResponse.json({ name, success: 'Account updated successfully.' });
+  const user = await requireUser();
+  // Frozen form-style wire: validation failures render as 200 + { error }.
+  const parsed = await parseFormBody(updateAccountSchema, request);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.message });
+  await updateProfile(user.id, parsed.data);
+  return NextResponse.json({ name: parsed.data.name, success: 'Account updated successfully.' });
 }
 
 const updatePasswordSchema = z.object({
@@ -60,31 +39,11 @@ const updatePasswordSchema = z.object({
 });
 
 export async function updatePassword(request: Request): Promise<Response> {
-  const user = await getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const parsed = updatePasswordSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.issues[0].message });
-  }
-  const { currentPassword, newPassword, confirmPassword } = parsed.data;
-
-  const isPasswordValid = await comparePasswords(currentPassword, user.passwordHash);
-  if (!isPasswordValid) {
-    return NextResponse.json({ error: 'Current password is incorrect.' });
-  }
-  if (currentPassword === newPassword) {
-    return NextResponse.json({ error: 'New password must be different from the current password.' });
-  }
-  if (confirmPassword !== newPassword) {
-    return NextResponse.json({ error: 'New password and confirmation password do not match.' });
-  }
-
-  const newPasswordHash = await hashPassword(newPassword);
-  await Promise.all([
-    db.update(users).set({ passwordHash: newPasswordHash }).where(eq(users.id, user.id)),
-    logActivity(user.id, ActivityType.UPDATE_PASSWORD)
-  ]);
-
+  const user = await requireUser();
+  const parsed = await parseFormBody(updatePasswordSchema, request);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.message });
+  const result = await changePassword(user.id, user.passwordHash, parsed.data);
+  if (!result.ok) return NextResponse.json({ error: result.message });
   return NextResponse.json({ success: 'Password updated successfully.' });
 }
 
@@ -93,30 +52,16 @@ const deleteAccountSchema = z.object({
 });
 
 export async function deleteAccount(request: Request): Promise<Response> {
-  const user = await getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const parsed = deleteAccountSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.issues[0].message });
-  }
-  const { password } = parsed.data;
-
-  const isPasswordValid = await comparePasswords(password, user.passwordHash);
-  if (!isPasswordValid) {
-    return NextResponse.json({ error: 'Incorrect password. Account deletion failed.' });
-  }
-
-  await logActivity(user.id, ActivityType.DELETE_ACCOUNT);
-
-  // Soft delete
-  await db
-    .update(users)
-    .set({
-      deletedAt: sql`CURRENT_TIMESTAMP`,
-      email: sql`CONCAT(email, '-', id, '-deleted')` // Ensure email uniqueness
-    })
-    .where(eq(users.id, user.id));
-
+  const user = await requireUser();
+  const parsed = await parseFormBody(deleteAccountSchema, request);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.message });
+  const result = await deleteAccountService(user.id, user.passwordHash, parsed.data.password);
+  if (!result.ok) return NextResponse.json({ error: result.message });
   clearSession();
   return NextResponse.json({ redirect: '/sign-in' });
+}
+
+export async function myActivity(): Promise<Response> {
+  const user = await requireUser();
+  return NextResponse.json(await listActivity(user.id));
 }
